@@ -1,0 +1,4520 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7C3AED" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Reverso — Le jeu audio à l'envers</title>
+
+  <!-- Polices festives & lisibles (fallback système propre si hors-ligne) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- CDN stable canvas-confetti v1.9.3 (chargé en différé avec dégradation gracieuse si hors-ligne) -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"
+    crossorigin="anonymous"
+    defer
+  ></script>
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS — Palette festive, typographie et rayons
+       ========================================================================== */
+    :root {
+      --bg: #FFFBF5;
+      --bg-muted: #F4EFE6;
+      --surface: #FFFFFF;
+      --border: #E9E2D8;
+
+      --ink: #1E1B4B;
+      --ink-muted: #5B577A;
+      --ink-light: #8A86A6;
+
+      --violet: #7C3AED;
+      --violet-dark: #6D28D9;
+      --violet-soft: #F3EEFF;
+
+      --coral: #FF5E62;
+      --coral-dark: #E84549;
+      --coral-soft: #FFF0F0;
+
+      --cyan: #06B6D4;
+      --cyan-dark: #0891B2;
+      --cyan-soft: #ECFEFF;
+
+      --sun: #F59E0B;
+      --sun-dark: #D97706;
+      --sun-soft: #FFFBEB;
+
+      --mint: #10B981;
+      --mint-dark: #059669;
+      --mint-soft: #ECFDF5;
+
+      --radius-sm: 12px;
+      --radius-md: 18px;
+      --radius-lg: 24px;
+      --radius-pill: 999px;
+
+      --shadow-sm: 0 4px 12px rgba(30, 27, 75, 0.06);
+      --shadow-md: 0 10px 26px rgba(30, 27, 75, 0.09);
+      --shadow-lg: 0 18px 40px rgba(124, 58, 237, 0.16);
+
+      --font-display: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    /* ==========================================================================
+       2. RESET & LAYOUT MOBILE-FIRST
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(255, 94, 98, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 50% 96%, rgba(6, 182, 212, 0.08) 0%, transparent 45%);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid rgba(124, 58, 237, 0.45);
+      outline-offset: 2px;
+    }
+
+    h1, h2, h3 {
+      font-family: var(--font-display);
+      margin: 0;
+      line-height: 1.18;
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* En-tête permanent */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(255, 251, 245, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(233, 226, 216, 0.7);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.32rem;
+      color: var(--violet);
+      text-decoration: none;
+      user-select: none;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--violet) 0%, var(--coral) 100%);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 14px rgba(124, 58, 237, 0.28);
+      flex-shrink: 0;
+    }
+
+    .header-context-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--violet-soft);
+      color: var(--violet-dark);
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--violet);
+      color: var(--violet);
+    }
+
+    .icon-btn.is-muted {
+      color: var(--ink-light);
+      background: var(--bg-muted);
+    }
+
+    /* Conteneur principal d'écran */
+    #app-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 16px 24px;
+    }
+
+    .screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: screenFadeIn 0.22s ease-out;
+    }
+
+    /* ==========================================================================
+       3. COMPOSANTS UI RÉUTILISABLES
+       ========================================================================== */
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-coral {
+      border-color: rgba(255, 94, 98, 0.34);
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFF7F7 100%);
+    }
+
+    .card-cyan {
+      border-color: rgba(6, 182, 212, 0.34);
+      background: linear-gradient(180deg, #FFFFFF 0%, #F2FDFF 100%);
+    }
+
+    .card-violet {
+      border-color: rgba(124, 58, 237, 0.32);
+      background: linear-gradient(180deg, #FFFFFF 0%, #F9F6FF 100%);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .badge-violet { background: var(--violet-soft); color: var(--violet-dark); }
+    .badge-coral  { background: var(--coral-soft);  color: var(--coral-dark); }
+    .badge-cyan   { background: var(--cyan-soft);   color: var(--cyan-dark); }
+    .badge-sun    { background: var(--sun-soft);    color: var(--sun-dark); }
+    .badge-mint   { background: var(--mint-soft);   color: var(--mint-dark); }
+
+    .avatar-chip {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(30, 27, 75, 0.12);
+      user-select: none;
+    }
+
+    .avatar-chip-btn {
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .avatar-chip-btn:active {
+      transform: scale(0.9) rotate(-6deg);
+    }
+
+    /* Boutons d'action */
+    .btn {
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      border: none;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 1.05rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.14s ease, box-shadow 0.18s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--violet) 0%, #9333EA 100%);
+      color: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(124, 58, 237, 0.3);
+    }
+
+    .btn-coral {
+      background: linear-gradient(135deg, var(--coral) 0%, #FF8262 100%);
+      color: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(255, 94, 98, 0.3);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, var(--cyan) 0%, #0EA5E9 100%);
+      color: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(6, 182, 212, 0.28);
+    }
+
+    .btn-mint {
+      background: linear-gradient(135deg, var(--mint) 0%, #14B8A6 100%);
+      color: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(16, 185, 129, 0.28);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-muted);
+      min-height: 44px;
+      font-size: 0.94rem;
+    }
+
+    .btn-sm {
+      width: auto;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .sticky-footer-cta {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ==========================================================================
+       4. ÉCRAN ACCUEIL (SETUP) & BANNIÈRE STATUT MICRO
+       ========================================================================== */
+    .hero-banner {
+      text-align: center;
+      padding: 8px 6px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-title {
+      font-size: 1.72rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .hero-subtitle {
+      font-size: 0.95rem;
+      color: var(--ink-muted);
+      max-width: 340px;
+    }
+
+    /* Bandeau d'état micro dès le chargement */
+    .mic-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 0.84rem;
+      font-weight: 600;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mic-status-bar.is-granted {
+      background: var(--mint-soft);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--mint-dark);
+    }
+
+    .mic-status-bar.is-pending {
+      background: var(--violet-soft);
+      border-color: rgba(124, 58, 237, 0.25);
+      color: var(--violet-dark);
+    }
+
+    .mic-status-bar.is-error {
+      background: var(--coral-soft);
+      border-color: rgba(255, 94, 98, 0.38);
+      color: var(--coral-dark);
+    }
+
+    .mic-status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mic-status-action {
+      border: none;
+      border-radius: var(--radius-pill);
+      padding: 6px 12px;
+      min-height: 34px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.8rem;
+      background: var(--coral);
+      color: #FFFFFF;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mic-status-action:active {
+      transform: scale(0.95);
+    }
+
+    .resume-card {
+      background: linear-gradient(135deg, var(--violet-soft) 0%, #FFF7ED 100%);
+      border: 1.5px solid rgba(124, 58, 237, 0.28);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .add-player-form {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-weight: 500;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--violet);
+      background: var(--surface);
+      outline: none;
+    }
+
+    .add-player-btn {
+      width: 52px;
+      min-height: 48px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: var(--violet);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(124, 58, 237, 0.25);
+      transition: transform 0.14s ease;
+    }
+
+    .add-player-btn:active {
+      transform: scale(0.93);
+    }
+
+    .player-list {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      animation: popIn 0.18s ease-out;
+    }
+
+    .player-row-name {
+      flex: 1;
+      min-width: 0;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-row-hint {
+      font-size: 0.74rem;
+      color: var(--ink-light);
+    }
+
+    .remove-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: none;
+      background: transparent;
+      color: var(--ink-light);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .remove-btn:hover, .remove-btn:active {
+      background: var(--coral-soft);
+      color: var(--coral-dark);
+    }
+
+    .empty-players-hint {
+      margin-top: 12px;
+      padding: 18px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px dashed var(--border);
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+    }
+
+    .trust-note {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--ink-light);
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       5. STUDIO MICRO, VU-MÈTRE & LECTEUR AUDIO UNIVERSEL
+       ========================================================================== */
+    .pass-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+      padding: 28px 20px;
+    }
+
+    .pass-avatar-xl {
+      width: 96px;
+      height: 96px;
+      border-radius: 30px;
+      font-size: 3.1rem;
+      animation: gentleBounce 2.2s ease-in-out infinite;
+      box-shadow: 0 14px 30px rgba(30, 27, 75, 0.16);
+    }
+
+    .recorder-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 4px 4px;
+    }
+
+    .mic-stage {
+      position: relative;
+      width: 128px;
+      height: 128px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mic-pulse-halo {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: rgba(255, 94, 98, 0.18);
+      transform: scale(1);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    .mic-stage.is-recording .mic-pulse-halo {
+      opacity: 1;
+      animation: micPulse 1.25s ease-out infinite;
+    }
+
+    .mic-progress-svg {
+      position: absolute;
+      inset: 0;
+      width: 128px;
+      height: 128px;
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+
+    .mic-progress-bg {
+      fill: none;
+      stroke: var(--bg-muted);
+      stroke-width: 7;
+    }
+
+    .mic-progress-fg {
+      fill: none;
+      stroke: var(--coral);
+      stroke-width: 7;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.06s linear;
+    }
+
+    .mic-btn {
+      position: relative;
+      z-index: 2;
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--coral) 0%, #FF7B54 100%);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 12px 26px rgba(255, 94, 98, 0.36);
+      transition: transform 0.14s ease, border-radius 0.2s ease, background 0.2s ease;
+    }
+
+    .mic-btn:active {
+      transform: scale(0.93);
+    }
+
+    .mic-stage.is-recording .mic-btn {
+      background: linear-gradient(135deg, #E11D48 0%, var(--coral) 100%);
+      box-shadow: 0 10px 26px rgba(225, 29, 72, 0.44);
+    }
+
+    .mic-timer {
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .mic-stage-label {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* VU-mètre temps réel */
+    .vu-meter {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      height: 26px;
+      width: 140px;
+      opacity: 0.35;
+      transition: opacity 0.2s ease;
+    }
+
+    .vu-meter.is-active {
+      opacity: 1;
+    }
+
+    .vu-bar {
+      width: 6px;
+      height: 5px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, var(--coral) 0%, var(--sun) 100%);
+      transition: height 0.05s linear;
+    }
+
+    /* Onglets mode d'écoute (Original / À l'envers / Réinversé / Brut) */
+    .segmented-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--bg-muted);
+    }
+
+    .segmented-tab {
+      min-height: 40px;
+      padding: 6px 10px;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .segmented-tab.is-active {
+      background: var(--surface);
+      color: var(--violet);
+      box-shadow: 0 3px 10px rgba(30, 27, 75, 0.09);
+    }
+
+    /* Lecteur Audio Universel */
+    .uplayer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+    }
+
+    .uplayer-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .uplayer-ctrl {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.13s ease, background 0.15s ease;
+    }
+
+    .uplayer-ctrl:active {
+      transform: scale(0.92);
+    }
+
+    .uplayer-restart {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      color: var(--ink);
+    }
+
+    .uplayer-play {
+      background: var(--violet);
+      color: #FFFFFF;
+      box-shadow: 0 6px 14px rgba(124, 58, 237, 0.28);
+    }
+
+    .uplayer.accent-cyan .uplayer-play {
+      background: var(--cyan);
+      box-shadow: 0 6px 14px rgba(6, 182, 212, 0.3);
+    }
+
+    .uplayer.accent-coral .uplayer-play {
+      background: var(--coral);
+      box-shadow: 0 6px 14px rgba(255, 94, 98, 0.3);
+    }
+
+    .uplayer-track-wrap {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .uplayer-waveform {
+      width: 100%;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .uplayer-wbar {
+      flex: 1;
+      border-radius: 3px;
+      background: #D8D1E8;
+      min-height: 4px;
+      transition: background 0.08s linear;
+    }
+
+    .uplayer-wbar.is-played {
+      background: var(--violet);
+    }
+
+    .uplayer.accent-cyan .uplayer-wbar.is-played {
+      background: var(--cyan);
+    }
+
+    .uplayer.accent-coral .uplayer-wbar.is-played {
+      background: var(--coral);
+    }
+
+    .uplayer-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid var(--violet);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 2px 6px rgba(30, 27, 75, 0.22);
+      pointer-events: none;
+    }
+
+    .uplayer.accent-cyan .uplayer-thumb { border-color: var(--cyan); }
+    .uplayer.accent-coral .uplayer-thumb { border-color: var(--coral); }
+
+    .uplayer-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .uplayer-time {
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+    }
+
+    .speed-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-pill {
+      min-height: 30px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .speed-pill.is-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+
+    /* ==========================================================================
+       6. ÉCRANS DE JEU : JURY, VOTE À MAIN LEVÉE, RÉSULTATS & PODIUM
+       ========================================================================== */
+    .leader-keep-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--sun-soft) 0%, var(--cyan-soft) 100%);
+      border: 1.5px solid rgba(245, 158, 11, 0.35);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .jury-sticky-original {
+      position: sticky;
+      top: 66px;
+      z-index: 20;
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFF5F5 100%);
+      border: 2px solid rgba(255, 94, 98, 0.42);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+      box-shadow: 0 12px 24px rgba(30, 27, 75, 0.1);
+    }
+
+    .jury-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .jury-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .jury-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .jury-player-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .jury-player-name {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mode-pill-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-muted);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mode-pill-btn {
+      border: none;
+      border-radius: var(--radius-pill);
+      padding: 6px 10px;
+      min-height: 32px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .mode-pill-btn.is-active {
+      background: var(--surface);
+      color: var(--violet);
+      box-shadow: 0 2px 6px rgba(30, 27, 75, 0.1);
+    }
+
+    /* Vote à main levée */
+    .vote-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vote-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      user-select: none;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .vote-card:active {
+      transform: scale(0.98);
+    }
+
+    .vote-card.is-selected {
+      border-color: var(--sun);
+      background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+      box-shadow: 0 10px 22px rgba(245, 158, 11, 0.25);
+    }
+
+    .vote-crown {
+      font-size: 1.5rem;
+      line-height: 1;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .vote-card.is-selected .vote-crown {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .quick-play-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--violet);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.13s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .quick-play-btn.is-playing {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #FFFFFF;
+    }
+
+    /* Résultat de tour & Classement */
+    .result-hero-card {
+      text-align: center;
+      padding: 20px 16px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(145deg, #FFFBEB 0%, #F3EEFF 100%);
+      border: 2px solid rgba(245, 158, 11, 0.4);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .winners-avatars-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .winner-avatar-wrap {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .winner-crown-float {
+      font-size: 1.6rem;
+      line-height: 1;
+      animation: crownPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .leaderboard-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .leaderboard-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+    }
+
+    .leaderboard-row.is-winner-row {
+      background: var(--sun-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .rank-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: var(--bg-muted);
+      color: var(--ink-muted);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .rank-badge.rank-1 { background: #FDE68A; color: #92400E; }
+    .rank-badge.rank-2 { background: #E2E8F0; color: #334155; }
+    .rank-badge.rank-3 { background: #FED7AA; color: #9A3412; }
+
+    .score-pill {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--violet-dark);
+      background: var(--violet-soft);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    .plus-one-chip {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.78rem;
+      color: #FFFFFF;
+      background: var(--mint);
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      animation: popIn 0.35s ease-out;
+      flex-shrink: 0;
+    }
+
+    .btn-next-sub {
+      font-family: var(--font-body);
+      font-size: 0.76rem;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    /* Rappel volume iOS & Podium 3 marches */
+    .volume-tip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--violet-soft);
+      border: 1px solid rgba(124, 58, 237, 0.22);
+      color: var(--violet-dark);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .volume-tip-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.75);
+      color: var(--violet-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .podium-stage {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 18px 4px 4px;
+    }
+
+    .podium-col {
+      flex: 1;
+      max-width: 145px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transform-origin: bottom center;
+      animation: podiumRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .podium-col.podium-gold   { animation-delay: 0.28s; }
+    .podium-col.podium-silver { animation-delay: 0.14s; }
+    .podium-col.podium-bronze { animation-delay: 0.02s; }
+
+    .podium-avatars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .podium-trophy {
+      font-size: 1.9rem;
+      line-height: 1;
+      animation: trophyFloat 2.4s ease-in-out infinite;
+    }
+
+    .podium-names {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--ink);
+      text-align: center;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .podium-step {
+      width: 100%;
+      border-radius: 18px 18px 10px 10px;
+      padding: 12px 8px;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      box-shadow: 0 10px 22px rgba(30, 27, 75, 0.14);
+    }
+
+    .podium-gold .podium-step {
+      min-height: 118px;
+      background: linear-gradient(160deg, #FBBF24 0%, #F59E0B 55%, #D97706 100%);
+      box-shadow: 0 12px 28px rgba(245, 158, 11, 0.36);
+    }
+
+    .podium-silver .podium-step {
+      min-height: 88px;
+      background: linear-gradient(160deg, #CBD5E1 0%, #94A3B8 60%, #64748B 100%);
+    }
+
+    .podium-bronze .podium-step {
+      min-height: 68px;
+      background: linear-gradient(160deg, #FDBA74 0%, #EA580C 70%, #C2410C 100%);
+    }
+
+    .podium-rank-num {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      line-height: 1;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+
+    .podium-step-score {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    /* ==========================================================================
+       7. MODALES & TOASTS (Zéro alert() / confirm())
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(30, 27, 75, 0.48);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      animation: fadeOverlay 0.18s ease-out;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      max-height: 85dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: popIn 0.2s ease-out;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-body {
+      font-size: 0.94rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .toast-root {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: calc(100% - 32px);
+      max-width: 420px;
+      pointer-events: none;
+    }
+
+    .toast-item {
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 11px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(30, 27, 75, 0.28);
+      text-align: center;
+      animation: toastSlideUp 0.22s ease-out;
+    }
+
+    .toast-item.is-error {
+      background: var(--coral-dark);
+    }
+
+    /* ==========================================================================
+       8. ANIMATIONS & ACCESSIBILITÉ
+       ========================================================================== */
+    @keyframes screenFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeOverlay {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes toastSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes micPulse {
+      0%   { transform: scale(0.94); opacity: 0.6; }
+      100% { transform: scale(1.26); opacity: 0; }
+    }
+
+    @keyframes gentleBounce {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-7px); }
+    }
+
+    @keyframes crownPop {
+      0%   { transform: translateY(8px) scale(0.5); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    @keyframes podiumRise {
+      0%   { opacity: 0; transform: translateY(28px) scaleY(0.85); }
+      100% { opacity: 1; transform: translateY(0) scaleY(1); }
+    }
+
+    @keyframes trophyFloat {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50%      { transform: translateY(-5px) rotate(3deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- En-tête permanent -->
+    <header class="app-header">
+      <div class="brand-group">
+        <div class="brand-logo" aria-label="Reverso">
+          <span class="brand-icon" id="brand-icon-slot" aria-hidden="true"></span>
+          <span>Reverso</span>
+        </div>
+        <span class="header-context-badge" id="header-context-badge" style="display:none;"></span>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="icon-btn"
+          id="btn-header-home"
+          aria-label="Revenir à l'accueil"
+          title="Revenir à l'accueil"
+          style="display:none;"
+        ></button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="btn-toggle-sfx"
+          aria-label="Activer ou couper les bruitages"
+          aria-pressed="true"
+          title="Bruitages SFX"
+        ></button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="btn-open-rules"
+          aria-label="Afficher les règles du jeu"
+          title="Règles du jeu"
+        ></button>
+      </div>
+    </header>
+
+    <!-- Zone dynamique des écrans -->
+    <main id="app-main" aria-live="polite"></main>
+  </div>
+
+  <!-- Conteneurs Modales & Toasts -->
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script>
+    'use strict';
+
+    /* ==========================================================================
+       1. CONFIG & ICONS — Constantes globales et icônes SVG inline
+       ========================================================================== */
+    const CONFIG = Object.freeze({
+      STORAGE_KEY: 'reverso_game_v1',
+      SFX_STORAGE_KEY: 'reverso_sfx_v1',
+      STORAGE_VERSION: 1,
+      MIN_PLAYERS: 2,
+      MAX_PLAYERS: 12,
+      MAX_NAME_LEN: 18,
+      MIN_RECORD_SEC: 0.6,
+      MAX_RECORD_SEC: 7.0,
+      FADE_MS: 15,
+      WAVEFORM_BARS: 40,
+      SPEEDS: [1.0, 0.8, 0.6],
+      AVATARS: ['🦊', '🐙', '🦄', '🐼', '🐸', '🦁', '🐨', '🐯', '🐝', '🦖', '🐧', '🦋', '🐳', '🦩', '🦝', '🦜'],
+      COLORS: ['#FF5E62', '#06B6D4', '#7C3AED', '#F59E0B', '#10B981', '#EC4899', '#3B82F6', '#F97316', '#8B5CF6', '#14B8A6', '#E11D48', '#6366F1']
+    });
+
+    const ICONS = Object.freeze({
+      logo: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`,
+      help: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      home: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1V9.5z"/></svg>`,
+      plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+      close: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+      shuffle: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
+      mic: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+      micSm: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+      stop: `<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>`,
+      play: `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>`,
+      pause: `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>`,
+      restart: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20" fill="currentColor" stroke="none"/><line x1="5" y1="5" x2="5" y2="19"/></svg>`,
+      refresh: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
+      check: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+      users: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+      trophy: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+      arrowLeft: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
+      arrowRight: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+      trash: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`,
+      soundOn: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+      soundOff: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`
+    });
+
+    /* ==========================================================================
+       2. UTILS — Sécurité XSS, formatage, modales accessibles et toasts
+       ========================================================================== */
+    const UTILS = {
+      escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      },
+
+      formatSec(sec) {
+        const safe = Number.isFinite(sec) && sec > 0 ? sec : 0;
+        return safe.toFixed(1).padStart(4, '0');
+      },
+
+      createPlayerId() {
+        return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      },
+
+      showToast(message, isError = false, duration = 2600) {
+        const root = document.getElementById('toast-root');
+        if (!root) return;
+        const item = document.createElement('div');
+        item.className = `toast-item${isError ? ' is-error' : ''}`;
+        item.textContent = message;
+        root.appendChild(item);
+        window.setTimeout(() => {
+          item.remove();
+        }, duration);
+      },
+
+      openModal({ title, bodyHtml, actions = [] }) {
+        const root = document.getElementById('modal-root');
+        if (!root) return;
+        root.innerHTML = '';
+
+        const backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop';
+        backdrop.setAttribute('role', 'dialog');
+        backdrop.setAttribute('aria-modal', 'true');
+
+        const box = document.createElement('div');
+        box.className = 'modal-box';
+
+        const header = document.createElement('div');
+        header.className = 'modal-header';
+        header.innerHTML = `
+          <h2 style="font-size:1.22rem;">${UTILS.escapeHtml(title)}</h2>
+          <button type="button" class="remove-btn" data-modal-close aria-label="Fermer">${ICONS.close}</button>
+        `;
+
+        const body = document.createElement('div');
+        body.className = 'modal-body';
+        body.innerHTML = bodyHtml;
+
+        box.appendChild(header);
+        box.appendChild(body);
+
+        const close = () => {
+          document.removeEventListener('keydown', onKeyDown);
+          root.innerHTML = '';
+        };
+
+        const onKeyDown = (e) => {
+          if (e.key === 'Escape') close();
+        };
+        document.addEventListener('keydown', onKeyDown);
+
+        if (actions.length) {
+          const footer = document.createElement('div');
+          footer.className = 'modal-actions';
+          actions.forEach((act) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `btn ${act.variant || 'btn-secondary'}`;
+            btn.style.minHeight = '46px';
+            btn.textContent = act.label;
+            btn.addEventListener('click', () => {
+              close();
+              if (typeof act.onClick === 'function') act.onClick();
+            });
+            footer.appendChild(btn);
+          });
+          box.appendChild(footer);
+        }
+
+        backdrop.appendChild(box);
+        root.appendChild(backdrop);
+
+        header.querySelector('[data-modal-close]').addEventListener('click', close);
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) close();
+        });
+      }
+    };
+
+    /* ==========================================================================
+       3. STORE & STORAGE — État de jeu, persistance localStorage et statut micro
+       ========================================================================== */
+    const STORE = {
+      // État persistant (partie en cours)
+      game: {
+        sfxEnabled: true,
+        roundNumber: 1,
+        leaderIndex: 0,
+        players: [] // { id, name, avatar, color, score }
+      },
+      // État éphémère en RAM
+      round: {
+        screen: 'SETUP',              // SETUP | PASS_TO_LEADER | RECORD_ORIGINAL | PASS_TO_PLAYER
+                                      // | RECORD_IMITATION | COMPARE_JURY | SELECT_WINNER
+                                      // | ROUND_RESULT | FINAL_PODIUM
+        micStatus: 'pending',         // pending | granted | denied | unsupported
+        micMessage: 'Demande d\'accès au micro…',
+        turnOrder: [],                // Liste ordonnée des player.id du tour
+        currentTurnIdx: 0,
+        originalClip: null,           // { rawUrl, reversedUrl, duration, rawPeaks, reversedPeaks }
+        originalPreviewMode: 'raw',   // 'raw' | 'reversed'
+        imitationRefMode: 'reversed', // 'reversed' | 'raw'
+        currentImitationDraft: null,  // Essai courant en cours d'enregistrement
+        imitationDraftMode: 'reversed',
+        submissions: {},              // playerId -> { rawUrl, reversedUrl, duration, rawPeaks, reversedPeaks, skipped }
+        juryModes: {},                // playerId -> 'reversed' | 'raw'
+        selectedWinnerIds: [],        // Gagnant(s) sélectionnés sur SELECT_WINNER
+        roundWinners: [],             // Gagnant(s) validés affichés sur ROUND_RESULT
+        resultCelebrated: false,      // Évite de relancer confettis/SFX en double
+        podiumCelebrated: false,      // Évite de relancer la fanfare finale en double
+        volumeTipDismissed: false     // Rappel volume discret (affiché au tour 1)
+      }
+    };
+
+    const STORAGE = {
+      saveSfxPref(enabled) {
+        try {
+          localStorage.setItem(CONFIG.SFX_STORAGE_KEY, enabled ? '1' : '0');
+        } catch (_) {}
+      },
+
+      loadSfxPref() {
+        try {
+          const val = localStorage.getItem(CONFIG.SFX_STORAGE_KEY);
+          if (val === '0') return false;
+          if (val === '1') return true;
+        } catch (_) {}
+        return true;
+      },
+
+      save() {
+        try {
+          const payload = {
+            version: CONFIG.STORAGE_VERSION,
+            savedAt: Date.now(),
+            sfxEnabled: Boolean(STORE.game.sfxEnabled),
+            roundNumber: STORE.game.roundNumber,
+            leaderIndex: STORE.game.leaderIndex,
+            players: STORE.game.players.map((p) => ({
+              id: p.id,
+              name: p.name,
+              avatar: p.avatar,
+              color: p.color,
+              score: Number(p.score) || 0
+            }))
+          };
+          localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {
+          // Dégradation silencieuse si stockage privé/plein
+        }
+      },
+
+      load() {
+        try {
+          const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+          if (!raw) return null;
+          const data = JSON.parse(raw);
+          if (
+            !data ||
+            data.version !== CONFIG.STORAGE_VERSION ||
+            !Array.isArray(data.players) ||
+            data.players.length < CONFIG.MIN_PLAYERS
+          ) {
+            return null;
+          }
+          return data;
+        } catch (_) {
+          return null;
+        }
+      },
+
+      clear() {
+        try {
+          localStorage.removeItem(CONFIG.STORAGE_KEY);
+        } catch (_) {}
+      }
+    };
+
+    /* ==========================================================================
+       4. AUDIO_ENGINE — Micro dès le chargement, VU-mètre, Inversion PCM & WAV
+       ========================================================================== */
+    const AUDIO_ENGINE = (() => {
+      let audioCtx = null;
+      let mediaRecorder = null;
+      let activeStream = null;
+      let analyser = null;
+      let sourceNode = null;
+      let recordedChunks = [];
+      let isRecording = false;
+      let isStarting = false;
+      let isCancelled = false;
+      let startTimestamp = 0;
+      let rafId = null;
+      let maxTimerId = null;
+      let onProgressCb = null;
+      let onCompleteCb = null;
+      let onErrorCb = null;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function pickSupportedMimeType() {
+        if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+        const candidates = [
+          'audio/webm;codecs=opus',
+          'audio/webm',
+          'audio/mp4',
+          'audio/ogg;codecs=opus'
+        ];
+        return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      }
+
+      function releaseStream(stream) {
+        if (!stream) return;
+        try {
+          stream.getTracks().forEach((track) => track.stop());
+        } catch (_) {}
+      }
+
+      function cleanupLiveCapture() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (maxTimerId) {
+          clearTimeout(maxTimerId);
+          maxTimerId = null;
+        }
+        if (sourceNode) {
+          try { sourceNode.disconnect(); } catch (_) {}
+          sourceNode = null;
+        }
+        analyser = null;
+        // Critique iOS : libère immédiatement le micro pour restaurer le haut-parleur principal
+        releaseStream(activeStream);
+        activeStream = null;
+      }
+
+      /**
+       * Demande l'autorisation microphone (appelée dès le 1er chargement de la page
+       * ou manuellement via le bouton d'autorisation / lancement de partie).
+       */
+      async function requestMicPermission({ silent = false } = {}) {
+        if (!window.isSecureContext) {
+          STORE.round.micStatus = 'unsupported';
+          STORE.round.micMessage = 'HTTPS requis pour utiliser le microphone.';
+          if (!silent) {
+            UTILS.openModal({
+              title: 'Connexion HTTPS requise',
+              bodyHtml:
+                '<p>Les navigateurs mobiles autorisent le microphone uniquement sur une page sécurisée en <strong>HTTPS</strong> (comme GitHub Pages) ou sur <code>localhost</code>.</p>',
+              actions: [{ label: 'Compris', variant: 'btn-primary' }]
+            });
+          }
+          return false;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          STORE.round.micStatus = 'unsupported';
+          STORE.round.micMessage = 'Navigateur incompatible avec le micro.';
+          if (!silent) {
+            UTILS.openModal({
+              title: 'Microphone non pris en charge',
+              bodyHtml:
+                '<p>Ce navigateur ne prend pas en charge l\'enregistrement audio. Essaie avec <strong>Safari</strong> (iPhone) ou <strong>Chrome</strong> (Android).</p>',
+              actions: [{ label: 'Fermer', variant: 'btn-primary' }]
+            });
+          }
+          return false;
+        }
+
+        try {
+          const testStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1
+            }
+          });
+          // Libère immédiatement le micro une fois l'autorisation accordée
+          releaseStream(testStream);
+          STORE.round.micStatus = 'granted';
+          STORE.round.micMessage = 'Micro autorisé et prêt !';
+          return true;
+        } catch (err) {
+          STORE.round.micStatus = 'denied';
+          const isDenied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+          STORE.round.micMessage = isDenied
+            ? 'Autorise le micro pour jouer.'
+            : 'Micro indisponible ou occupé.';
+
+          if (!silent) {
+            UTILS.openModal({
+              title: isDenied ? 'Accès au micro refusé' : 'Microphone indisponible',
+              bodyHtml: isDenied
+                ? `<p><strong>Reverso</strong> a besoin du microphone pour enregistrer vos voix (tout reste 100 % sur ton téléphone).</p>
+                   <p>Touche l'icône de réglages / cadenas dans la barre d'adresse de ton navigateur, autorise le <strong>Microphone</strong>, puis réessaie.</p>`
+                : `<p>Impossible d'ouvrir le microphone. Vérifie qu'aucune autre application (appel, dictaphone) ne l'utilise déjà.</p>`,
+              actions: [
+                { label: 'Fermer', variant: 'btn-secondary' },
+                {
+                  label: 'Réessayer',
+                  variant: 'btn-primary',
+                  onClick: () => APP.promptMicPermissionFromUI()
+                }
+              ]
+            });
+          }
+          return false;
+        }
+      }
+
+      /**
+       * Mixe un AudioBuffer en mono Float32Array.
+       */
+      function mixToMono(audioBuffer) {
+        const len = audioBuffer.length;
+        const channels = audioBuffer.numberOfChannels;
+        const out = new Float32Array(len);
+        for (let ch = 0; ch < channels; ch++) {
+          const data = audioBuffer.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            out[i] += data[i] / channels;
+          }
+        }
+        return out;
+      }
+
+      /**
+       * Applique une rampe linéaire anti-clic (fade-in & fade-out 15 ms).
+       */
+      function applyAntiClickFade(samples, sampleRate) {
+        const fadeLen = Math.min(Math.floor((sampleRate * CONFIG.FADE_MS) / 1000), Math.floor(samples.length / 4));
+        for (let i = 0; i < fadeLen; i++) {
+          const gain = i / fadeLen;
+          samples[i] *= gain;
+          samples[samples.length - 1 - i] *= gain;
+        }
+      }
+
+      /**
+       * Extrait N pics d'amplitude normalisés [0.12 .. 1.0] pour la waveform.
+       */
+      function extractWaveformPeaks(samples, barCount) {
+        const peaks = new Array(barCount).fill(0.15);
+        const blockSize = Math.max(1, Math.floor(samples.length / barCount));
+        let maxPeak = 0.001;
+
+        for (let b = 0; b < barCount; b++) {
+          const start = b * blockSize;
+          const end = Math.min(samples.length, start + blockSize);
+          let peak = 0;
+          for (let i = start; i < end; i++) {
+            const abs = Math.abs(samples[i]);
+            if (abs > peak) peak = abs;
+          }
+          peaks[b] = peak;
+          if (peak > maxPeak) maxPeak = peak;
+        }
+
+        return peaks.map((p) => Math.max(0.14, Math.min(1, p / maxPeak)));
+      }
+
+      /**
+       * Encode un tableau mono Float32Array en Blob WAV PCM 16 bits.
+       */
+      function encodeWavBlob(samples, sampleRate) {
+        const numSamples = samples.length;
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+          }
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+
+        let offset = 44;
+        for (let i = 0; i < numSamples; i++) {
+          const clamped = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+          offset += 2;
+        }
+
+        return new Blob([buffer], { type: 'audio/wav' });
+      }
+
+      async function processRecordedBlob(blob) {
+        const ctx = ensureAudioContext();
+        const arrayBuffer = await blob.arrayBuffer();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+        if (audioBuffer.duration < CONFIG.MIN_RECORD_SEC) {
+          throw new Error('TOO_SHORT');
+        }
+
+        const sampleRate = audioBuffer.sampleRate;
+        const rawSamples = mixToMono(audioBuffer);
+        const len = rawSamples.length;
+        const reversedSamples = new Float32Array(len);
+
+        for (let i = 0; i < len; i++) {
+          reversedSamples[i] = rawSamples[len - 1 - i];
+        }
+
+        applyAntiClickFade(rawSamples, sampleRate);
+        applyAntiClickFade(reversedSamples, sampleRate);
+
+        const rawPeaks = extractWaveformPeaks(rawSamples, CONFIG.WAVEFORM_BARS);
+        const reversedPeaks = [...rawPeaks].reverse();
+
+        const rawBlob = encodeWavBlob(rawSamples, sampleRate);
+        const reversedBlob = encodeWavBlob(reversedSamples, sampleRate);
+
+        return {
+          rawUrl: URL.createObjectURL(rawBlob),
+          reversedUrl: URL.createObjectURL(reversedBlob),
+          duration: audioBuffer.duration,
+          rawPeaks,
+          reversedPeaks
+        };
+      }
+
+      async function startRecording({ onProgress, onComplete, onError }) {
+        if (isRecording || isStarting) return false;
+        isStarting = true;
+        isCancelled = false;
+
+        PLAYER_MANAGER.stopAll();
+        onProgressCb = onProgress;
+        onCompleteCb = onComplete;
+        onErrorCb = onError;
+
+        try {
+          const ctx = ensureAudioContext();
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1
+            }
+          });
+
+          // Si l'écran a changé ou si l'utilisateur a annulé pendant l'ouverture du micro
+          if (isCancelled) {
+            releaseStream(stream);
+            isStarting = false;
+            return false;
+          }
+
+          STORE.round.micStatus = 'granted';
+          STORE.round.micMessage = 'Micro autorisé et prêt !';
+          activeStream = stream;
+
+          // Analyse volume VU-mètre temps réel
+          sourceNode = ctx.createMediaStreamSource(stream);
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          sourceNode.connect(analyser);
+
+          const mimeType = pickSupportedMimeType();
+          recordedChunks = [];
+          mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+          };
+
+          mediaRecorder.onstop = async () => {
+            const wasCancelled = isCancelled;
+            const elapsedSec = (performance.now() - startTimestamp) / 1000;
+            cleanupLiveCapture();
+            isRecording = false;
+            isStarting = false;
+
+            if (wasCancelled) return;
+
+            if (elapsedSec < CONFIG.MIN_RECORD_SEC || !recordedChunks.length) {
+              if (onErrorCb) onErrorCb('TOO_SHORT');
+              return;
+            }
+
+            try {
+              const rawType = mediaRecorder.mimeType || 'audio/webm';
+              const recordedBlob = new Blob(recordedChunks, { type: rawType });
+              const clip = await processRecordedBlob(recordedBlob);
+              if (onCompleteCb) onCompleteCb(clip);
+            } catch (err) {
+              if (onErrorCb) onErrorCb(err && err.message === 'TOO_SHORT' ? 'TOO_SHORT' : 'DECODE_FAILED');
+            }
+          };
+
+          startTimestamp = performance.now();
+          isRecording = true;
+          isStarting = false;
+          mediaRecorder.start();
+
+          const freqData = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (!isRecording || !analyser) return;
+            const elapsed = Math.min(CONFIG.MAX_RECORD_SEC, (performance.now() - startTimestamp) / 1000);
+            analyser.getByteTimeDomainData(freqData);
+
+            let sumSq = 0;
+            for (let i = 0; i < freqData.length; i++) {
+              const norm = (freqData[i] - 128) / 128;
+              sumSq += norm * norm;
+            }
+            const rms = Math.min(1, Math.sqrt(sumSq / freqData.length) * 3.2);
+
+            if (onProgressCb) onProgressCb(elapsed, rms);
+            rafId = requestAnimationFrame(tick);
+          };
+          rafId = requestAnimationFrame(tick);
+
+          maxTimerId = window.setTimeout(() => {
+            if (isRecording) stopRecording();
+          }, CONFIG.MAX_RECORD_SEC * 1000);
+
+          return true;
+        } catch (err) {
+          cleanupLiveCapture();
+          isRecording = false;
+          isStarting = false;
+          if (onErrorCb) onErrorCb('MIC_FAILED');
+          requestMicPermission({ silent: false });
+          return false;
+        }
+      }
+
+      function stopRecording() {
+        if (!isRecording || !mediaRecorder) return;
+        try {
+          if (mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+          }
+        } catch (_) {
+          cleanupLiveCapture();
+          isRecording = false;
+        }
+      }
+
+      function cancelRecording() {
+        isCancelled = true;
+        if (isRecording && mediaRecorder && mediaRecorder.state !== 'inactive') {
+          try { mediaRecorder.stop(); } catch (_) {}
+        }
+        cleanupLiveCapture();
+        isRecording = false;
+        isStarting = false;
+      }
+
+      function revokeClip(clip) {
+        if (!clip) return;
+        if (clip.rawUrl) {
+          try { URL.revokeObjectURL(clip.rawUrl); } catch (_) {}
+        }
+        if (clip.reversedUrl) {
+          try { URL.revokeObjectURL(clip.reversedUrl); } catch (_) {}
+        }
+      }
+
+      return {
+        get isRecording() { return isRecording; },
+        ensureAudioContext,
+        requestMicPermission,
+        startRecording,
+        stopRecording,
+        cancelRecording,
+        revokeClip
+      };
+    })();
+
+    /* ==========================================================================
+       5. PLAYER_MANAGER — Lecteur Audio Universel (Exclusion mutuelle, Scrubbing, Vitesses)
+       ========================================================================== */
+    const PLAYER_MANAGER = (() => {
+      const audio = new Audio();
+      audio.preload = 'auto';
+
+      const instances = new Map(); // id -> state
+      let activeId = null;
+      let quickPlayState = null;   // { url, btnEl }
+      let rafId = null;
+
+      function applyPitchPreservation(speed) {
+        audio.playbackRate = speed;
+        audio.preservesPitch = true;
+        audio.webkitPreservesPitch = true;
+        audio.mozPreservesPitch = true;
+      }
+
+      function stopLoop() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function renderInstanceUI(inst, currentTime) {
+        if (!inst || !inst.el) return;
+        const dur = inst.duration > 0 ? inst.duration : (Number.isFinite(audio.duration) ? audio.duration : 0);
+        const safeTime = Math.max(0, Math.min(dur, currentTime));
+        const ratio = dur > 0 ? safeTime / dur : 0;
+
+        inst.timeEl.textContent = `${UTILS.formatSec(safeTime)} / ${UTILS.formatSec(dur)}s`;
+        inst.thumbEl.style.left = `${(ratio * 100).toFixed(2)}%`;
+
+        const activeBars = Math.round(ratio * inst.barEls.length);
+        for (let i = 0; i < inst.barEls.length; i++) {
+          inst.barEls[i].classList.toggle('is-played', i < activeBars);
+        }
+
+        const isThisPlaying = activeId === inst.id && !audio.paused && !audio.ended;
+        inst.playBtn.innerHTML = isThisPlaying ? ICONS.pause : ICONS.play;
+        inst.playBtn.setAttribute('aria-label', isThisPlaying ? 'Mettre en pause' : 'Lire');
+      }
+
+      function startLoop() {
+        stopLoop();
+        const tick = () => {
+          if (!activeId || audio.paused) {
+            stopLoop();
+            return;
+          }
+          const inst = instances.get(activeId);
+          if (inst) {
+            inst.position = audio.currentTime;
+            renderInstanceUI(inst, audio.currentTime);
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function clearQuickPlayVisual() {
+        if (quickPlayState && quickPlayState.btnEl) {
+          quickPlayState.btnEl.classList.remove('is-playing');
+          quickPlayState.btnEl.innerHTML = ICONS.play;
+        }
+        quickPlayState = null;
+      }
+
+      function stopAll() {
+        stopLoop();
+        audio.pause();
+        if (activeId) {
+          const prev = instances.get(activeId);
+          activeId = null;
+          if (prev) renderInstanceUI(prev, prev.position);
+        }
+        clearQuickPlayVisual();
+      }
+
+      audio.addEventListener('ended', () => {
+        stopLoop();
+        if (activeId) {
+          const inst = instances.get(activeId);
+          if (inst) {
+            inst.position = inst.duration;
+            renderInstanceUI(inst, inst.duration);
+          }
+          activeId = null;
+        }
+        clearQuickPlayVisual();
+      });
+
+      audio.addEventListener('pause', () => {
+        stopLoop();
+        if (activeId) {
+          const inst = instances.get(activeId);
+          if (inst) renderInstanceUI(inst, inst.position);
+        }
+      });
+
+      function renderMarkup({ id, peaks, duration, accent = 'violet', initialSpeed = 1.0 }) {
+        const barsHtml = peaks
+          .map((p) => `<span class="uplayer-wbar" style="height:${Math.round(p * 100)}%;"></span>`)
+          .join('');
+
+        const speedsHtml = CONFIG.SPEEDS.map((sp) => {
+          const pct = Math.round(sp * 100);
+          return `<button type="button" class="speed-pill${sp === initialSpeed ? ' is-active' : ''}" data-speed="${sp}">${pct}%</button>`;
+        }).join('');
+
+        return `
+          <div class="uplayer accent-${accent}" data-uplayer-id="${id}">
+            <div class="uplayer-top">
+              <button type="button" class="uplayer-ctrl uplayer-restart" data-action="restart" aria-label="Reprendre au début">
+                ${ICONS.restart}
+              </button>
+              <button type="button" class="uplayer-ctrl uplayer-play" data-action="play" aria-label="Lire">
+                ${ICONS.play}
+              </button>
+              <div class="uplayer-track-wrap" data-action="scrub" role="slider" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="uplayer-waveform">${barsHtml}</div>
+                <span class="uplayer-thumb"></span>
+              </div>
+            </div>
+            <div class="uplayer-bottom">
+              <span class="uplayer-time">00.0 / ${UTILS.formatSec(duration)}s</span>
+              <div class="speed-group" role="group" aria-label="Vitesse d'écoute">
+                ${speedsHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      async function playInstance(inst) {
+        if (AUDIO_ENGINE.isRecording) {
+          AUDIO_ENGINE.stopRecording();
+        }
+        clearQuickPlayVisual();
+
+        const switching = activeId !== inst.id;
+        if (switching && activeId) {
+          const prev = instances.get(activeId);
+          audio.pause();
+          activeId = null;
+          if (prev) renderInstanceUI(prev, prev.position);
+        }
+
+        if (switching || audio.src !== inst.url) {
+          audio.src = inst.url;
+          activeId = inst.id;
+          const startPos = inst.position >= inst.duration - 0.06 ? 0 : inst.position;
+          inst.position = startPos;
+
+          const applySeek = () => {
+            try {
+              audio.currentTime = startPos;
+            } catch (_) {}
+          };
+
+          if (audio.readyState >= 1) {
+            applySeek();
+          } else {
+            audio.addEventListener('loadedmetadata', applySeek, { once: true });
+          }
+        } else if (audio.ended || audio.currentTime >= inst.duration - 0.06) {
+          audio.currentTime = 0;
+          inst.position = 0;
+        }
+
+        applyPitchPreservation(inst.speed);
+
+        try {
+          await audio.play();
+          renderInstanceUI(inst, audio.currentTime);
+          startLoop();
+        } catch (_) {
+          UTILS.showToast('Impossible de lancer la lecture audio.', true);
+        }
+      }
+
+      function mount(containerEl, { id, url, duration, peaks, speed = 1.0 }) {
+        const el = containerEl.querySelector(`[data-uplayer-id="${id}"]`);
+        if (!el) return;
+
+        const inst = {
+          id,
+          url,
+          duration,
+          peaks,
+          speed,
+          position: 0,
+          el,
+          playBtn: el.querySelector('[data-action="play"]'),
+          restartBtn: el.querySelector('[data-action="restart"]'),
+          trackEl: el.querySelector('[data-action="scrub"]'),
+          thumbEl: el.querySelector('.uplayer-thumb'),
+          timeEl: el.querySelector('.uplayer-time'),
+          barEls: Array.from(el.querySelectorAll('.uplayer-wbar')),
+          speedBtns: Array.from(el.querySelectorAll('[data-speed]'))
+        };
+
+        instances.set(id, inst);
+        renderInstanceUI(inst, 0);
+
+        inst.playBtn.addEventListener('click', () => {
+          if (activeId === inst.id && !audio.paused) {
+            audio.pause();
+            inst.position = audio.currentTime;
+            renderInstanceUI(inst, inst.position);
+          } else {
+            playInstance(inst);
+          }
+        });
+
+        inst.restartBtn.addEventListener('click', () => {
+          inst.position = 0;
+          if (activeId === inst.id) {
+            try { audio.currentTime = 0; } catch (_) {}
+          }
+          renderInstanceUI(inst, 0);
+        });
+
+        inst.speedBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const newSpeed = parseFloat(btn.dataset.speed) || 1.0;
+            inst.speed = newSpeed;
+            inst.speedBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+            if (activeId === inst.id) {
+              applyPitchPreservation(newSpeed);
+            }
+          });
+        });
+
+        // Scrubbing tactile fluide via Pointer Events
+        let dragging = false;
+        let wasPlayingBeforeDrag = false;
+
+        const seekFromClientX = (clientX) => {
+          const rect = inst.trackEl.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+          const newTime = ratio * inst.duration;
+          inst.position = newTime;
+          if (activeId === inst.id && audio.readyState >= 1) {
+            try { audio.currentTime = newTime; } catch (_) {}
+          }
+          renderInstanceUI(inst, newTime);
+        };
+
+        inst.trackEl.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          inst.trackEl.setPointerCapture(e.pointerId);
+          wasPlayingBeforeDrag = activeId === inst.id && !audio.paused;
+          if (wasPlayingBeforeDrag) audio.pause();
+          seekFromClientX(e.clientX);
+        });
+
+        inst.trackEl.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          seekFromClientX(e.clientX);
+        });
+
+        const endDrag = () => {
+          if (!dragging) return;
+          dragging = false;
+          if (wasPlayingBeforeDrag) {
+            playInstance(inst);
+          }
+        };
+
+        inst.trackEl.addEventListener('pointerup', endDrag);
+        inst.trackEl.addEventListener('pointercancel', endDrag);
+      }
+
+      function unmount(id) {
+        if (activeId === id) {
+          stopAll();
+        }
+        instances.delete(id);
+      }
+
+      async function toggleQuickPlay(url, btnEl) {
+        const isSamePlaying = quickPlayState && quickPlayState.url === url && !audio.paused;
+        stopAll();
+        if (isSamePlaying) return;
+
+        audio.src = url;
+        applyPitchPreservation(1.0);
+        quickPlayState = { url, btnEl };
+        btnEl.classList.add('is-playing');
+        btnEl.innerHTML = ICONS.pause;
+
+        try {
+          await audio.play();
+        } catch (_) {
+          clearQuickPlayVisual();
+          UTILS.showToast('Lecture impossible.', true);
+        }
+      }
+
+      function clearInstances() {
+        stopAll();
+        instances.clear();
+      }
+
+      return {
+        renderMarkup,
+        mount,
+        unmount,
+        toggleQuickPlay,
+        stopAll,
+        clearInstances
+      };
+    })();
+
+    /* ==========================================================================
+       6. FX_MANAGER — Bruitages SFX Web Audio, Confettis festifs & Wake Lock
+       ========================================================================== */
+    const FX_MANAGER = (() => {
+      let wakeLockSentinel = null;
+      let confettiTimers = [];
+      const CONFETTI_COLORS = ['#7C3AED', '#FF5E62', '#06B6D4', '#F59E0B', '#10B981'];
+
+      function prefersReducedMotion() {
+        return (
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+      }
+
+      function playNotes(notes, volume = 0.09) {
+        if (!STORE.game.sfxEnabled || AUDIO_ENGINE.isRecording) return;
+        try {
+          const ctx = AUDIO_ENGINE.ensureAudioContext();
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          const now = ctx.currentTime + 0.01;
+
+          notes.forEach(({ freq, start = 0, duration = 0.14, type = 'triangle', gain = volume }) => {
+            const osc = ctx.createOscillator();
+            const amp = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now + start);
+
+            amp.gain.setValueAtTime(0.0001, now + start);
+            amp.gain.exponentialRampToValueAtTime(gain, now + start + 0.015);
+            amp.gain.exponentialRampToValueAtTime(0.0001, now + start + duration);
+
+            osc.connect(amp);
+            amp.connect(ctx.destination);
+
+            osc.start(now + start);
+            osc.stop(now + start + duration + 0.02);
+          });
+        } catch (_) {}
+      }
+
+      function playPop() {
+        playNotes([{ freq: 587.33, start: 0, duration: 0.075, type: 'sine', gain: 0.07 }]);
+      }
+
+      function playValidate() {
+        playNotes([
+          { freq: 523.25, start: 0, duration: 0.11, type: 'triangle', gain: 0.08 },
+          { freq: 783.99, start: 0.08, duration: 0.16, type: 'triangle', gain: 0.09 }
+        ]);
+      }
+
+      function playRoundFanfare() {
+        playNotes([
+          { freq: 523.25, start: 0, duration: 0.13, type: 'triangle', gain: 0.09 },
+          { freq: 659.25, start: 0.1, duration: 0.13, type: 'triangle', gain: 0.09 },
+          { freq: 783.99, start: 0.2, duration: 0.15, type: 'triangle', gain: 0.1 },
+          { freq: 1046.5, start: 0.32, duration: 0.34, type: 'triangle', gain: 0.11 }
+        ]);
+      }
+
+      function playPodiumFanfare() {
+        playNotes([
+          { freq: 523.25, start: 0, duration: 0.12, type: 'triangle', gain: 0.09 },
+          { freq: 659.25, start: 0.11, duration: 0.12, type: 'triangle', gain: 0.09 },
+          { freq: 783.99, start: 0.22, duration: 0.12, type: 'triangle', gain: 0.1 },
+          { freq: 1046.5, start: 0.34, duration: 0.22, type: 'triangle', gain: 0.11 },
+          { freq: 783.99, start: 0.52, duration: 0.12, type: 'triangle', gain: 0.09 },
+          { freq: 1046.5, start: 0.64, duration: 0.45, type: 'triangle', gain: 0.12 }
+        ]);
+      }
+
+      function stopConfetti() {
+        confettiTimers.forEach((id) => clearTimeout(id));
+        confettiTimers = [];
+      }
+
+      function fireRoundConfetti() {
+        stopConfetti();
+        if (prefersReducedMotion() || typeof window.confetti !== 'function') return;
+        try {
+          window.confetti({
+            particleCount: 70,
+            spread: 68,
+            origin: { y: 0.62 },
+            colors: CONFETTI_COLORS,
+            disableForReducedMotion: true
+          });
+        } catch (_) {}
+      }
+
+      function firePodiumConfetti() {
+        stopConfetti();
+        if (prefersReducedMotion() || typeof window.confetti !== 'function') return;
+
+        const burst = (angle, x) => {
+          try {
+            window.confetti({
+              particleCount: 55,
+              angle,
+              spread: 60,
+              origin: { x, y: 0.68 },
+              colors: CONFETTI_COLORS,
+              disableForReducedMotion: true
+            });
+          } catch (_) {}
+        };
+
+        burst(60, 0.06);
+        burst(120, 0.94);
+
+        confettiTimers.push(
+          window.setTimeout(() => {
+            burst(62, 0.12);
+            burst(118, 0.88);
+          }, 550),
+          window.setTimeout(() => {
+            try {
+              window.confetti({
+                particleCount: 85,
+                spread: 85,
+                origin: { y: 0.55 },
+                colors: CONFETTI_COLORS,
+                disableForReducedMotion: true
+              });
+            } catch (_) {}
+          }, 1150)
+        );
+      }
+
+      async function requestWakeLock() {
+        if (!('wakeLock' in navigator) || document.hidden || wakeLockSentinel) return;
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+          });
+        } catch (_) {
+          wakeLockSentinel = null;
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (!wakeLockSentinel) return;
+        try { await wakeLockSentinel.release(); } catch (_) {}
+        wakeLockSentinel = null;
+      }
+
+      function syncWakeLock(screen) {
+        if (screen && screen !== 'SETUP') {
+          requestWakeLock();
+        } else {
+          releaseWakeLock();
+        }
+      }
+
+      function handleVisibilityChange() {
+        if (document.hidden) {
+          stopConfetti();
+        } else {
+          syncWakeLock(STORE.round.screen);
+        }
+      }
+
+      return {
+        playPop,
+        playValidate,
+        playRoundFanfare,
+        playPodiumFanfare,
+        fireRoundConfetti,
+        firePodiumConfetti,
+        stopConfetti,
+        syncWakeLock,
+        releaseWakeLock,
+        handleVisibilityChange
+      };
+    })();
+
+    /* ==========================================================================
+       7. UI_RENDERER — Rendu complet des 8 écrans de jeu
+       ========================================================================== */
+    const UI_RENDERER = {
+      renderHeader() {
+        const badge = document.getElementById('header-context-badge');
+        const homeBtn = document.getElementById('btn-header-home');
+        const sfxBtn = document.getElementById('btn-toggle-sfx');
+        const { screen } = STORE.round;
+        const displayedRound =
+          screen === 'ROUND_RESULT'
+            ? Math.max(1, STORE.game.roundNumber - 1)
+            : STORE.game.roundNumber;
+
+        homeBtn.style.display = screen === 'SETUP' ? 'none' : 'inline-flex';
+
+        if (sfxBtn) {
+          const enabled = Boolean(STORE.game.sfxEnabled);
+          sfxBtn.innerHTML = enabled ? ICONS.soundOn : ICONS.soundOff;
+          sfxBtn.classList.toggle('is-muted', !enabled);
+          sfxBtn.setAttribute('aria-pressed', String(enabled));
+          sfxBtn.setAttribute('aria-label', enabled ? 'Couper les bruitages' : 'Activer les bruitages');
+          sfxBtn.title = enabled ? 'Bruitages activés' : 'Bruitages coupés';
+        }
+
+        if (screen === 'SETUP') {
+          badge.style.display = 'none';
+        } else if (screen === 'FINAL_PODIUM') {
+          badge.style.display = 'inline-flex';
+          badge.textContent = '🏆 Podium final';
+        } else {
+          badge.style.display = 'inline-flex';
+          badge.textContent = `Tour ${displayedRound}`;
+        }
+      },
+
+      /**
+       * Met à jour uniquement le bandeau de statut micro sur l'écran SETUP
+       * (sans interrompre la saisie d'un prénom).
+       */
+      updateMicStatusBanner() {
+        const slot = document.getElementById('mic-status-slot');
+        if (!slot) return;
+        const { micStatus, micMessage } = STORE.round;
+
+        const statusClass =
+          micStatus === 'granted' ? 'is-granted' :
+          micStatus === 'pending' ? 'is-pending' : 'is-error';
+
+        const statusIcon =
+          micStatus === 'granted' ? '🎙️' :
+          micStatus === 'pending' ? '⏳' : '⚠️';
+
+        slot.innerHTML = `
+          <div class="mic-status-bar ${statusClass}">
+            <div class="mic-status-left">
+              <span aria-hidden="true">${statusIcon}</span>
+              <span>${UTILS.escapeHtml(micMessage)}</span>
+            </div>
+            ${
+              micStatus !== 'granted' && micStatus !== 'pending'
+                ? `<button type="button" class="mic-status-action" id="btn-retry-mic">Autoriser</button>`
+                : ''
+            }
+          </div>
+        `;
+
+        const retryBtn = slot.querySelector('#btn-retry-mic');
+        if (retryBtn) {
+          retryBtn.addEventListener('click', () => APP.promptMicPermissionFromUI());
+        }
+      },
+
+      /**
+       * ÉCRAN 1 : Accueil & Configuration des joueurs
+       */
+      renderSetup(mainEl) {
+        const saved = STORAGE.load();
+        const players = STORE.game.players;
+
+        const resumeHtml = saved
+          ? `
+            <div class="resume-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <span class="badge badge-violet">Partie en cours</span>
+                  <div style="font-weight:700;margin-top:4px;">
+                    Tour ${saved.roundNumber} • ${saved.players.length} joueurs
+                  </div>
+                </div>
+                <button type="button" class="remove-btn" id="btn-discard-saved" title="Supprimer la sauvegarde" aria-label="Supprimer la sauvegarde">
+                  ${ICONS.trash}
+                </button>
+              </div>
+              <button type="button" class="btn btn-primary" style="min-height:46px;" id="btn-resume-saved">
+                Reprendre la partie ${ICONS.arrowRight}
+              </button>
+            </div>
+          `
+          : '';
+
+        const listHtml = players.length
+          ? `
+            <ul class="player-list">
+              ${players
+                .map(
+                  (p, i) => `
+                <li class="player-row">
+                  <button
+                    type="button"
+                    class="avatar-chip avatar-chip-btn"
+                    style="background:${p.color};"
+                    data-cycle-avatar="${p.id}"
+                    title="Toucher pour changer d'avatar"
+                    aria-label="Changer l'avatar de ${UTILS.escapeHtml(p.name)}"
+                  >${p.avatar}</button>
+                  <div style="flex:1;min-width:0;">
+                    <div class="player-row-name">${UTILS.escapeHtml(p.name)}</div>
+                    <div class="player-row-hint">${i === 0 ? '1er Meneur • ' : ''}Touche l'avatar pour changer</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="remove-btn"
+                    data-remove-player="${p.id}"
+                    aria-label="Retirer ${UTILS.escapeHtml(p.name)}"
+                  >${ICONS.close}</button>
+                </li>
+              `
+                )
+                .join('')}
+            </ul>
+          `
+          : `<div class="empty-players-hint">Ajoute au moins <strong>2 joueurs</strong> pour lancer une soirée Reverso !</div>`;
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-setup">
+            <div class="hero-banner">
+              <h1 class="hero-title">Enregistre, inverse, imite !</h1>
+              <p class="hero-subtitle">Chacun tente de reproduire un audio à l'envers. Réécoutez, rigolez et votez à main levée !</p>
+            </div>
+
+            <div id="mic-status-slot"></div>
+
+            ${resumeHtml}
+
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                <h2 style="font-size:1.12rem;">Joueurs (${players.length}/${CONFIG.MAX_PLAYERS})</h2>
+                ${
+                  players.length >= CONFIG.MIN_PLAYERS
+                    ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-shuffle-players">${ICONS.shuffle} Mélanger</button>`
+                    : ''
+                }
+              </div>
+
+              <form class="add-player-form" id="form-add-player" autocomplete="off">
+                <input
+                  type="text"
+                  id="input-player-name"
+                  class="text-input"
+                  placeholder="Prénom du joueur…"
+                  maxlength="${CONFIG.MAX_NAME_LEN}"
+                  aria-label="Prénom du joueur"
+                  ${players.length >= CONFIG.MAX_PLAYERS ? 'disabled' : ''}
+                />
+                <button
+                  type="submit"
+                  class="add-player-btn"
+                  aria-label="Ajouter ce joueur"
+                  ${players.length >= CONFIG.MAX_PLAYERS ? 'disabled' : ''}
+                >${ICONS.plus}</button>
+              </form>
+
+              ${listHtml}
+            </div>
+
+            <div class="sticky-footer-cta">
+              <button
+                type="button"
+                class="btn btn-primary"
+                id="btn-start-game"
+                ${players.length < CONFIG.MIN_PLAYERS ? 'disabled' : ''}
+              >
+                Lancer la partie ! ${ICONS.arrowRight}
+              </button>
+              <p class="trust-note">🔒 100 % local sur ton téléphone — aucun audio n'est envoyé sur Internet.</p>
+            </div>
+          </section>
+        `;
+
+        this.updateMicStatusBanner();
+
+        const form = mainEl.querySelector('#form-add-player');
+        const input = mainEl.querySelector('#input-player-name');
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const ok = APP.addPlayer(input.value);
+          if (ok) {
+            const nextInput = document.getElementById('input-player-name');
+            if (nextInput && !nextInput.disabled) nextInput.focus();
+          }
+        });
+
+        const shuffleBtn = mainEl.querySelector('#btn-shuffle-players');
+        if (shuffleBtn) {
+          shuffleBtn.addEventListener('click', () => APP.shufflePlayers());
+        }
+
+        mainEl.querySelectorAll('[data-cycle-avatar]').forEach((btn) => {
+          btn.addEventListener('click', () => APP.cyclePlayerAvatar(btn.dataset.cycleAvatar));
+        });
+
+        mainEl.querySelectorAll('[data-remove-player]').forEach((btn) => {
+          btn.addEventListener('click', () => APP.removePlayer(btn.dataset.removePlayer));
+        });
+
+        mainEl.querySelector('#btn-start-game').addEventListener('click', () => APP.startNewGame());
+
+        const resumeBtn = mainEl.querySelector('#btn-resume-saved');
+        if (resumeBtn) {
+          resumeBtn.addEventListener('click', () => APP.resumeSavedGame());
+        }
+
+        const discardBtn = mainEl.querySelector('#btn-discard-saved');
+        if (discardBtn) {
+          discardBtn.addEventListener('click', () => {
+            UTILS.openModal({
+              title: 'Supprimer la partie sauvegardée ?',
+              bodyHtml: '<p>Les scores de la partie en cours seront définitivement effacés.</p>',
+              actions: [
+                { label: 'Annuler', variant: 'btn-secondary' },
+                {
+                  label: 'Supprimer',
+                  variant: 'btn-coral',
+                  onClick: () => {
+                    STORAGE.clear();
+                    UTILS.showToast('Sauvegarde supprimée.');
+                    APP.render();
+                  }
+                }
+              ]
+            });
+          });
+        }
+      },
+
+      /**
+       * ÉCRAN 2 : Passage du téléphone (PASS_TO_LEADER ou PASS_TO_PLAYER)
+       */
+      renderPassScreen(mainEl, isLeader) {
+        const player = isLeader ? APP.getLeader() : APP.getCurrentTurnPlayer();
+        if (!player) return;
+
+        const stepLabel = isLeader
+          ? `Tour ${STORE.game.roundNumber} • Nouveau Meneur`
+          : `Tour ${STORE.game.roundNumber} • Joueur ${STORE.round.currentTurnIdx + 1} / ${STORE.round.turnOrder.length}`;
+
+        const hintText = isLeader
+          ? 'C\'est toi le Meneur : invente la phrase, la chanson ou le bruitage de ce tour !'
+          : 'À toi de jouer ! Écoute l\'audio inversé et tente la meilleure imitation.';
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-pass">
+            <div class="card pass-card ${isLeader ? 'card-coral' : 'card-cyan'}">
+              <span class="badge ${isLeader ? 'badge-coral' : 'badge-cyan'}">${stepLabel}</span>
+              <div class="avatar-chip pass-avatar-xl" style="background:${player.color};">${player.avatar}</div>
+              <div>
+                <p style="font-size:0.95rem;color:var(--ink-muted);font-weight:600;margin-bottom:4px;">Passe le téléphone à</p>
+                <h1 style="font-size:2rem;">${UTILS.escapeHtml(player.name)}</h1>
+              </div>
+              <p style="color:var(--ink-muted);max-width:300px;font-size:0.95rem;">${hintText}</p>
+            </div>
+
+            <div class="sticky-footer-cta">
+              <button type="button" class="btn ${isLeader ? 'btn-coral' : 'btn-cyan'}" id="btn-pass-ready">
+                C'est moi, c'est parti ! ${ICONS.arrowRight}
+              </button>
+            </div>
+          </section>
+        `;
+
+        mainEl.querySelector('#btn-pass-ready').addEventListener('click', () => {
+          FX_MANAGER.playPop();
+          STORE.round.screen = isLeader ? 'RECORD_ORIGINAL' : 'RECORD_IMITATION';
+          APP.render();
+        });
+      },
+
+      /**
+       * ÉCRAN 3 : Enregistrement de l'audio original par le Meneur
+       */
+      renderRecordOriginal(mainEl) {
+        const leader = APP.getLeader();
+        const clip = STORE.round.originalClip;
+        const mode = STORE.round.originalPreviewMode;
+
+        const previewHtml = clip
+          ? `
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="segmented-tabs" role="tablist">
+                <button type="button" class="segmented-tab${mode === 'raw' ? ' is-active' : ''}" data-orig-tab="raw">
+                  Original
+                </button>
+                <button type="button" class="segmented-tab${mode === 'reversed' ? ' is-active' : ''}" data-orig-tab="reversed">
+                  À l'envers
+                </button>
+              </div>
+              <div id="orig-player-slot">
+                ${PLAYER_MANAGER.renderMarkup({
+                  id: 'orig-preview',
+                  peaks: mode === 'raw' ? clip.rawPeaks : clip.reversedPeaks,
+                  duration: clip.duration,
+                  accent: mode === 'raw' ? 'coral' : 'cyan'
+                })}
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary" id="btn-retry-orig">${ICONS.refresh} Refaire</button>
+                <button type="button" class="btn btn-mint" id="btn-validate-orig">${ICONS.check} Valider</button>
+              </div>
+            </div>
+          `
+          : '';
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-record-original">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <span class="badge badge-coral">Étape 1/2 • Audio original</span>
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span class="avatar-chip" style="width:32px;height:32px;font-size:1rem;border-radius:10px;background:${leader.color};">${leader.avatar}</span>
+                <strong style="font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${UTILS.escapeHtml(leader.name)}</strong>
+              </div>
+            </div>
+
+            <div class="card card-coral">
+              <div style="text-align:center;margin-bottom:6px;">
+                <h1 style="font-size:1.38rem;">Enregistre l'audio du tour</h1>
+                <p style="font-size:0.86rem;color:var(--ink-muted);margin-top:4px;">
+                  Parle, chante ou fais un bruitage (2 à 5 s idéalement, max 7 s).
+                </p>
+              </div>
+
+              ${this.renderRecorderWidgetMarkup('orig')}
+            </div>
+
+            ${
+              clip && STORE.game.roundNumber === 1 && !STORE.round.volumeTipDismissed
+                ? `
+                  <div class="volume-tip" id="volume-tip-banner">
+                    <span>🔊 Pense à monter le volume (et couper le mode silencieux sur iPhone) pour bien entendre !</span>
+                    <button type="button" class="volume-tip-close" id="btn-dismiss-volume-tip" aria-label="Fermer ce conseil">${ICONS.close}</button>
+                  </div>
+                `
+                : ''
+            }
+
+            ${previewHtml}
+          </section>
+        `;
+
+        const dismissTipBtn = mainEl.querySelector('#btn-dismiss-volume-tip');
+        if (dismissTipBtn) {
+          dismissTipBtn.addEventListener('click', () => {
+            STORE.round.volumeTipDismissed = true;
+            const tipEl = mainEl.querySelector('#volume-tip-banner');
+            if (tipEl) tipEl.remove();
+          });
+        }
+
+        this.bindRecorderWidget(mainEl, 'orig', (newClip) => {
+          AUDIO_ENGINE.revokeClip(STORE.round.originalClip);
+          STORE.round.originalClip = newClip;
+          STORE.round.originalPreviewMode = 'reversed';
+          FX_MANAGER.playPop();
+          APP.render();
+        });
+
+        if (clip) {
+          const slot = mainEl.querySelector('#orig-player-slot');
+          PLAYER_MANAGER.mount(slot, {
+            id: 'orig-preview',
+            url: mode === 'raw' ? clip.rawUrl : clip.reversedUrl,
+            duration: clip.duration,
+            peaks: mode === 'raw' ? clip.rawPeaks : clip.reversedPeaks
+          });
+
+          mainEl.querySelectorAll('[data-orig-tab]').forEach((tab) => {
+            tab.addEventListener('click', () => {
+              const targetMode = tab.dataset.origTab;
+              if (targetMode === STORE.round.originalPreviewMode) return;
+              PLAYER_MANAGER.unmount('orig-preview');
+              STORE.round.originalPreviewMode = targetMode;
+              mainEl.querySelectorAll('[data-orig-tab]').forEach((b) =>
+                b.classList.toggle('is-active', b.dataset.origTab === targetMode)
+              );
+              slot.innerHTML = PLAYER_MANAGER.renderMarkup({
+                id: 'orig-preview',
+                peaks: targetMode === 'raw' ? clip.rawPeaks : clip.reversedPeaks,
+                duration: clip.duration,
+                accent: targetMode === 'raw' ? 'coral' : 'cyan'
+              });
+              PLAYER_MANAGER.mount(slot, {
+                id: 'orig-preview',
+                url: targetMode === 'raw' ? clip.rawUrl : clip.reversedUrl,
+                duration: clip.duration,
+                peaks: targetMode === 'raw' ? clip.rawPeaks : clip.reversedPeaks
+              });
+            });
+          });
+
+          mainEl.querySelector('#btn-retry-orig').addEventListener('click', () => {
+            PLAYER_MANAGER.stopAll();
+            AUDIO_ENGINE.revokeClip(STORE.round.originalClip);
+            STORE.round.originalClip = null;
+            APP.render();
+          });
+
+          mainEl.querySelector('#btn-validate-orig').addEventListener('click', () => {
+            APP.validateOriginalAndStartImitations();
+          });
+        }
+      },
+
+      /**
+       * ÉCRAN 4 : Studio d'imitation inversée (tous les joueurs à tour de rôle)
+       */
+      renderRecordImitation(mainEl) {
+        const player = APP.getCurrentTurnPlayer();
+        const original = STORE.round.originalClip;
+        if (!player || !original) return;
+
+        const isLeaderTurn = STORE.round.currentTurnIdx === 0;
+        const refMode = STORE.round.imitationRefMode;
+        const draft = STORE.round.currentImitationDraft;
+        const draftMode = STORE.round.imitationDraftMode;
+
+        const draftHtml = draft
+          ? `
+            <div class="card card-violet" style="display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <h2 style="font-size:1.05rem;">Ton essai</h2>
+                <div class="mode-pill-switch">
+                  <button type="button" class="mode-pill-btn${draftMode === 'reversed' ? ' is-active' : ''}" data-draft-mode="reversed">Réinversé</button>
+                  <button type="button" class="mode-pill-btn${draftMode === 'raw' ? ' is-active' : ''}" data-draft-mode="raw">Brut 🤪</button>
+                </div>
+              </div>
+              <div id="draft-player-slot">
+                ${PLAYER_MANAGER.renderMarkup({
+                  id: 'imitation-draft',
+                  peaks: draftMode === 'reversed' ? draft.reversedPeaks : draft.rawPeaks,
+                  duration: draft.duration,
+                  accent: 'violet'
+                })}
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary" id="btn-retry-imit">${ICONS.refresh} Refaire</button>
+                <button type="button" class="btn btn-mint" id="btn-validate-imit">${ICONS.check} Valider</button>
+              </div>
+            </div>
+          `
+          : '';
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-record-imitation">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span class="avatar-chip" style="width:36px;height:36px;font-size:1.15rem;border-radius:11px;background:${player.color};">${player.avatar}</span>
+                <div style="min-width:0;">
+                  <div style="font-family:var(--font-display);font-weight:700;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    ${UTILS.escapeHtml(player.name)}
+                  </div>
+                  <div style="font-size:0.76rem;color:var(--ink-muted);font-weight:600;">
+                    Joueur ${STORE.round.currentTurnIdx + 1} / ${STORE.round.turnOrder.length}
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-skip-turn">Passer</button>
+            </div>
+
+            ${
+              isLeaderTurn
+                ? `
+                  <div class="leader-keep-banner">
+                    <span style="font-size:1.35rem;" aria-hidden="true">📱</span>
+                    <span><strong>Garde le téléphone !</strong> Maintenant, essaie d'imiter ton propre audio à l'envers.</span>
+                  </div>
+                `
+                : ''
+            }
+
+            <!-- Bloc supérieur : Audio de référence -->
+            <div class="card card-cyan" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <h2 style="font-size:1.04rem;">
+                  ${refMode === 'reversed' ? 'Audio inversé à imiter' : 'Rappel : audio original'}
+                </h2>
+                <button type="button" class="speed-pill${refMode === 'raw' ? ' is-active' : ''}" id="btn-toggle-ref-mode" style="min-height:32px;padding:4px 10px;">
+                  ${refMode === 'reversed' ? 'Écouter l\'original' : 'Retour à l\'inversé'}
+                </button>
+              </div>
+              <div id="ref-player-slot">
+                ${PLAYER_MANAGER.renderMarkup({
+                  id: 'ref-audio',
+                  peaks: refMode === 'reversed' ? original.reversedPeaks : original.rawPeaks,
+                  duration: original.duration,
+                  accent: refMode === 'reversed' ? 'cyan' : 'coral'
+                })}
+              </div>
+            </div>
+
+            <!-- Bloc inférieur : Capture de l'imitation -->
+            <div class="card">
+              <div style="text-align:center;margin-bottom:4px;">
+                <h2 style="font-size:1.18rem;">Enregistre ton imitation</h2>
+                <p style="font-size:0.84rem;color:var(--ink-muted);margin-top:2px;">
+                  Reproduis le son inversé ci-dessus — on le réinverse aussitôt !
+                </p>
+              </div>
+              ${this.renderRecorderWidgetMarkup('imit')}
+            </div>
+
+            ${draftHtml}
+          </section>
+        `;
+
+        // Montage du lecteur de référence
+        const refSlot = mainEl.querySelector('#ref-player-slot');
+        const mountRef = (mode) => {
+          PLAYER_MANAGER.unmount('ref-audio');
+          refSlot.innerHTML = PLAYER_MANAGER.renderMarkup({
+            id: 'ref-audio',
+            peaks: mode === 'reversed' ? original.reversedPeaks : original.rawPeaks,
+            duration: original.duration,
+            accent: mode === 'reversed' ? 'cyan' : 'coral'
+          });
+          PLAYER_MANAGER.mount(refSlot, {
+            id: 'ref-audio',
+            url: mode === 'reversed' ? original.reversedUrl : original.rawUrl,
+            duration: original.duration,
+            peaks: mode === 'reversed' ? original.reversedPeaks : original.rawPeaks
+          });
+        };
+
+        PLAYER_MANAGER.mount(refSlot, {
+          id: 'ref-audio',
+          url: refMode === 'reversed' ? original.reversedUrl : original.rawUrl,
+          duration: original.duration,
+          peaks: refMode === 'reversed' ? original.reversedPeaks : original.rawPeaks
+        });
+
+        mainEl.querySelector('#btn-toggle-ref-mode').addEventListener('click', (e) => {
+          STORE.round.imitationRefMode = STORE.round.imitationRefMode === 'reversed' ? 'raw' : 'reversed';
+          const nextMode = STORE.round.imitationRefMode;
+          const heading = e.currentTarget.previousElementSibling;
+          heading.textContent = nextMode === 'reversed' ? 'Audio inversé à imiter' : 'Rappel : audio original';
+          e.currentTarget.textContent = nextMode === 'reversed' ? 'Écouter l\'original' : 'Retour à l\'inversé';
+          e.currentTarget.classList.toggle('is-active', nextMode === 'raw');
+          mountRef(nextMode);
+        });
+
+        this.bindRecorderWidget(mainEl, 'imit', (newClip) => {
+          AUDIO_ENGINE.revokeClip(STORE.round.currentImitationDraft);
+          STORE.round.currentImitationDraft = newClip;
+          STORE.round.imitationDraftMode = 'reversed';
+          FX_MANAGER.playPop();
+          APP.render();
+        });
+
+        mainEl.querySelector('#btn-skip-turn').addEventListener('click', () => {
+          UTILS.openModal({
+            title: `Passer le tour de ${player.name} ?`,
+            bodyHtml: `<p>${UTILS.escapeHtml(player.name)} ne participera pas au jury de ce tour, mais restera dans la partie pour les tours suivants.</p>`,
+            actions: [
+              { label: 'Annuler', variant: 'btn-secondary' },
+              {
+                label: 'Passer ce tour',
+                variant: 'btn-coral',
+                onClick: () => APP.skipCurrentImitation()
+              }
+            ]
+          });
+        });
+
+        if (draft) {
+          const draftSlot = mainEl.querySelector('#draft-player-slot');
+          PLAYER_MANAGER.mount(draftSlot, {
+            id: 'imitation-draft',
+            url: draftMode === 'reversed' ? draft.reversedUrl : draft.rawUrl,
+            duration: draft.duration,
+            peaks: draftMode === 'reversed' ? draft.reversedPeaks : draft.rawPeaks
+          });
+
+          mainEl.querySelectorAll('[data-draft-mode]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const target = btn.dataset.draftMode;
+              if (target === STORE.round.imitationDraftMode) return;
+              STORE.round.imitationDraftMode = target;
+              mainEl.querySelectorAll('[data-draft-mode]').forEach((b) =>
+                b.classList.toggle('is-active', b.dataset.draftMode === target)
+              );
+              PLAYER_MANAGER.unmount('imitation-draft');
+              draftSlot.innerHTML = PLAYER_MANAGER.renderMarkup({
+                id: 'imitation-draft',
+                peaks: target === 'reversed' ? draft.reversedPeaks : draft.rawPeaks,
+                duration: draft.duration,
+                accent: 'violet'
+              });
+              PLAYER_MANAGER.mount(draftSlot, {
+                id: 'imitation-draft',
+                url: target === 'reversed' ? draft.reversedUrl : draft.rawUrl,
+                duration: draft.duration,
+                peaks: target === 'reversed' ? draft.reversedPeaks : draft.rawPeaks
+              });
+            });
+          });
+
+          mainEl.querySelector('#btn-retry-imit').addEventListener('click', () => {
+            PLAYER_MANAGER.stopAll();
+            AUDIO_ENGINE.revokeClip(STORE.round.currentImitationDraft);
+            STORE.round.currentImitationDraft = null;
+            APP.render();
+          });
+
+          mainEl.querySelector('#btn-validate-imit').addEventListener('click', () => {
+            APP.validateCurrentImitation();
+          });
+        }
+      },
+
+      /**
+       * ÉCRAN 5 : Le Jury — Écoute collective & Comparaison (Réinversé / Brut)
+       */
+      renderCompareJury(mainEl) {
+        const leader = APP.getLeader();
+        const original = STORE.round.originalClip;
+        const validParticipants = APP.getValidParticipants();
+
+        // Cas limite : moins de 2 participants valides (ex: trop de joueurs ont passé)
+        if (validParticipants.length < 2) {
+          mainEl.innerHTML = `
+            <section class="screen" id="screen-jury-empty">
+              <div class="card pass-card">
+                <span style="font-size:3rem;" aria-hidden="true">🤷</span>
+                <h1>Pas assez d'essais pour voter !</h1>
+                <p style="color:var(--ink-muted);max-width:300px;">
+                  Il faut au moins <strong>2 imitations</strong> enregistrées pour comparer et désigner un gagnant.
+                </p>
+              </div>
+              <div class="sticky-footer-cta">
+                <button type="button" class="btn btn-primary" id="btn-replay-round">Refaire ce tour</button>
+                <button type="button" class="btn btn-secondary" id="btn-skip-to-next-round">Passer au tour suivant</button>
+              </div>
+            </section>
+          `;
+
+          mainEl.querySelector('#btn-replay-round').addEventListener('click', () => APP.startRound(false));
+          mainEl.querySelector('#btn-skip-to-next-round').addEventListener('click', () => APP.advanceToNextRoundWithoutWinner());
+          return;
+        }
+
+        const cardsHtml = validParticipants
+          .map((player) => {
+            const sub = STORE.round.submissions[player.id];
+            const mode = STORE.round.juryModes[player.id] || 'reversed';
+            return `
+              <article class="jury-card" data-jury-card="${player.id}">
+                <div class="jury-card-head">
+                  <div class="jury-player-info">
+                    <span class="avatar-chip" style="width:38px;height:38px;font-size:1.25rem;border-radius:12px;background:${player.color};">${player.avatar}</span>
+                    <span class="jury-player-name">${UTILS.escapeHtml(player.name)}</span>
+                  </div>
+                  <div class="mode-pill-switch">
+                    <button type="button" class="mode-pill-btn${mode === 'reversed' ? ' is-active' : ''}" data-jury-mode="reversed" data-pid="${player.id}">Réinversé</button>
+                    <button type="button" class="mode-pill-btn${mode === 'raw' ? ' is-active' : ''}" data-jury-mode="raw" data-pid="${player.id}">Brut 🤪</button>
+                  </div>
+                </div>
+                <div class="jury-player-slot" id="jury-slot-${player.id}">
+                  ${PLAYER_MANAGER.renderMarkup({
+                    id: `jury-${player.id}`,
+                    peaks: mode === 'reversed' ? sub.reversedPeaks : sub.rawPeaks,
+                    duration: sub.duration,
+                    accent: mode === 'reversed' ? 'violet' : 'cyan'
+                  })}
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-compare-jury">
+            <div style="text-align:center;">
+              <h1 style="font-size:1.45rem;">Le Jury — À l'écoute !</h1>
+              <p style="font-size:0.86rem;color:var(--ink-muted);margin-top:3px;">
+                Comparez chaque essai avec l'original avant de voter à main levée.
+              </p>
+            </div>
+
+            <div class="jury-sticky-original">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span class="badge badge-coral">Audio original • ${UTILS.escapeHtml(leader.name)}</span>
+                <span style="font-size:0.75rem;color:var(--ink-light);font-weight:600;">Référence</span>
+              </div>
+              <div id="jury-original-slot">
+                ${PLAYER_MANAGER.renderMarkup({
+                  id: 'jury-original',
+                  peaks: original.rawPeaks,
+                  duration: original.duration,
+                  accent: 'coral'
+                })}
+              </div>
+            </div>
+
+            <div class="jury-list">
+              ${cardsHtml}
+            </div>
+
+            <div class="sticky-footer-cta">
+              <button type="button" class="btn btn-primary" id="btn-go-vote">
+                ${ICONS.trophy} Désigner le gagnant !
+              </button>
+            </div>
+          </section>
+        `;
+
+        // Montage lecteur original épinglé
+        PLAYER_MANAGER.mount(mainEl.querySelector('#jury-original-slot'), {
+          id: 'jury-original',
+          url: original.rawUrl,
+          duration: original.duration,
+          peaks: original.rawPeaks
+        });
+
+        // Montage lecteur de chaque candidat
+        validParticipants.forEach((player) => {
+          const sub = STORE.round.submissions[player.id];
+          const mode = STORE.round.juryModes[player.id] || 'reversed';
+          PLAYER_MANAGER.mount(mainEl.querySelector(`#jury-slot-${player.id}`), {
+            id: `jury-${player.id}`,
+            url: mode === 'reversed' ? sub.reversedUrl : sub.rawUrl,
+            duration: sub.duration,
+            peaks: mode === 'reversed' ? sub.reversedPeaks : sub.rawPeaks
+          });
+        });
+
+        // Bascule Réinversé / Brut sans perdre le défilement
+        mainEl.querySelectorAll('[data-jury-mode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.dataset.pid;
+            const targetMode = btn.dataset.juryMode;
+            if ((STORE.round.juryModes[pid] || 'reversed') === targetMode) return;
+
+            STORE.round.juryModes[pid] = targetMode;
+            const card = mainEl.querySelector(`[data-jury-card="${pid}"]`);
+            card.querySelectorAll('[data-jury-mode]').forEach((b) =>
+              b.classList.toggle('is-active', b.dataset.juryMode === targetMode)
+            );
+
+            const sub = STORE.round.submissions[pid];
+            const slot = card.querySelector(`#jury-slot-${pid}`);
+            PLAYER_MANAGER.unmount(`jury-${pid}`);
+            slot.innerHTML = PLAYER_MANAGER.renderMarkup({
+              id: `jury-${pid}`,
+              peaks: targetMode === 'reversed' ? sub.reversedPeaks : sub.rawPeaks,
+              duration: sub.duration,
+              accent: targetMode === 'reversed' ? 'violet' : 'cyan'
+            });
+            PLAYER_MANAGER.mount(slot, {
+              id: `jury-${pid}`,
+              url: targetMode === 'reversed' ? sub.reversedUrl : sub.rawUrl,
+              duration: sub.duration,
+              peaks: targetMode === 'reversed' ? sub.reversedPeaks : sub.rawPeaks
+            });
+          });
+        });
+
+        mainEl.querySelector('#btn-go-vote').addEventListener('click', () => {
+          PLAYER_MANAGER.stopAll();
+          FX_MANAGER.playPop();
+          STORE.round.screen = 'SELECT_WINNER';
+          APP.render();
+        });
+      },
+
+      /**
+       * ÉCRAN 6 : Saisie du vote à main levée (1 ou plusieurs gagnants ex æquo)
+       */
+      renderSelectWinner(mainEl) {
+        const validParticipants = APP.getValidParticipants();
+        const selected = STORE.round.selectedWinnerIds;
+
+        const getCtaLabel = () => {
+          if (selected.length === 0) return 'Choisis au moins 1 gagnant';
+          if (selected.length === 1) return 'Valider le gagnant (+1 pt)';
+          return `Valider les ${selected.length} ex æquo (+1 pt chacun)`;
+        };
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-select-winner">
+            <div style="text-align:center;">
+              <span class="badge badge-sun" style="margin-bottom:6px;">Vote à main levée</span>
+              <h1 style="font-size:1.45rem;">Qui a le mieux imité ?</h1>
+              <p style="font-size:0.86rem;color:var(--ink-muted);margin-top:4px;">
+                Touche le gagnant désigné par le groupe (ou plusieurs en cas d'ex æquo).
+              </p>
+            </div>
+
+            <div class="vote-grid">
+              ${validParticipants
+                .map((player) => {
+                  const isSel = selected.includes(player.id);
+                  return `
+                    <div
+                      class="vote-card${isSel ? ' is-selected' : ''}"
+                      data-vote-pid="${player.id}"
+                      role="checkbox"
+                      aria-checked="${isSel}"
+                      tabindex="0"
+                    >
+                      <span class="avatar-chip" style="background:${player.color};">${player.avatar}</span>
+                      <div style="flex:1;min-width:0;">
+                        <div style="font-family:var(--font-display);font-weight:700;font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                          ${UTILS.escapeHtml(player.name)}
+                        </div>
+                        <div style="font-size:0.78rem;color:var(--ink-muted);">Score actuel : ${player.score} pt${player.score > 1 ? 's' : ''}</div>
+                      </div>
+                      <span class="vote-crown" aria-hidden="true">👑</span>
+                      <button
+                        type="button"
+                        class="quick-play-btn"
+                        data-quick-play="${player.id}"
+                        aria-label="Réécouter l'essai de ${UTILS.escapeHtml(player.name)}"
+                        title="Réécoute express"
+                      >${ICONS.play}</button>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div class="sticky-footer-cta">
+              <button
+                type="button"
+                class="btn btn-primary"
+                id="btn-confirm-winners"
+                ${selected.length === 0 ? 'disabled' : ''}
+              >
+                ${ICONS.check} <span id="confirm-winners-label">${getCtaLabel()}</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-back-jury">
+                ${ICONS.arrowLeft} Retour aux écoutes
+              </button>
+            </div>
+          </section>
+        `;
+
+        const confirmBtn = mainEl.querySelector('#btn-confirm-winners');
+        const confirmLabel = mainEl.querySelector('#confirm-winners-label');
+
+        const toggleSelection = (cardEl, playerId) => {
+          const idx = STORE.round.selectedWinnerIds.indexOf(playerId);
+          if (idx >= 0) {
+            STORE.round.selectedWinnerIds.splice(idx, 1);
+          } else {
+            STORE.round.selectedWinnerIds.push(playerId);
+          }
+          FX_MANAGER.playPop();
+          const isNowSelected = idx < 0;
+          cardEl.classList.toggle('is-selected', isNowSelected);
+          cardEl.setAttribute('aria-checked', String(isNowSelected));
+          confirmBtn.disabled = STORE.round.selectedWinnerIds.length === 0;
+          confirmLabel.textContent = getCtaLabel();
+        };
+
+        mainEl.querySelectorAll('[data-vote-pid]').forEach((card) => {
+          const pid = card.dataset.votePid;
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-quick-play]')) return;
+            toggleSelection(card, pid);
+          });
+          card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleSelection(card, pid);
+            }
+          });
+        });
+
+        mainEl.querySelectorAll('[data-quick-play]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const sub = STORE.round.submissions[btn.dataset.quickPlay];
+            if (sub) {
+              PLAYER_MANAGER.toggleQuickPlay(sub.reversedUrl, btn);
+            }
+          });
+        });
+
+        mainEl.querySelector('#btn-back-jury').addEventListener('click', () => {
+          PLAYER_MANAGER.stopAll();
+          STORE.round.screen = 'COMPARE_JURY';
+          APP.render();
+        });
+
+        confirmBtn.addEventListener('click', () => {
+          APP.confirmRoundWinners();
+        });
+      },
+
+      /**
+       * ÉCRAN 7 : Résultat du tour & Classement cumulé
+       */
+      renderRoundResult(mainEl) {
+        const winners = STORE.round.roundWinners
+          .map((id) => APP.getPlayerById(id))
+          .filter(Boolean);
+        const ranked = APP.getRankedPlayers();
+        const nextLeader = APP.getLeader();
+        const completedRound = Math.max(1, STORE.game.roundNumber - 1);
+
+        const titleText =
+          winners.length > 1
+            ? 'Égalité parfaite !'
+            : `Bravo ${UTILS.escapeHtml(winners[0]?.name || '')} !`;
+
+        const subtitleText =
+          winners.length > 1
+            ? `+1 point chacun pour ${winners.map((w) => UTILS.escapeHtml(w.name)).join(' & ')} !`
+            : '+1 point bien mérité pour cette imitation !';
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-round-result">
+            <div class="result-hero-card">
+              <span class="badge badge-sun">Tour ${completedRound} terminé</span>
+              <div class="winners-avatars-row">
+                ${winners
+                  .map(
+                    (w) => `
+                  <div class="winner-avatar-wrap">
+                    <span class="winner-crown-float" aria-hidden="true">👑</span>
+                    <span class="avatar-chip" style="width:62px;height:62px;font-size:2rem;border-radius:20px;background:${w.color};">${w.avatar}</span>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+              <h1 style="font-size:1.6rem;">${titleText}</h1>
+              <p style="font-weight:700;color:var(--mint-dark);font-size:0.95rem;">${subtitleText}</p>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <h2 style="font-size:1.1rem;">Classement général</h2>
+                <span class="badge badge-violet">${STORE.game.players.length} joueurs</span>
+              </div>
+              <ul class="leaderboard-list">
+                ${ranked
+                  .map(({ player, rank }) => {
+                    const isWinner = STORE.round.roundWinners.includes(player.id);
+                    return `
+                      <li class="leaderboard-row${isWinner ? ' is-winner-row' : ''}">
+                        <span class="rank-badge ${rank <= 3 ? `rank-${rank}` : ''}">${rank}</span>
+                        <span class="avatar-chip" style="width:38px;height:38px;font-size:1.2rem;border-radius:12px;background:${player.color};">${player.avatar}</span>
+                        <div style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                          ${UTILS.escapeHtml(player.name)}
+                        </div>
+                        ${isWinner ? `<span class="plus-one-chip">+1</span>` : ''}
+                        <span class="score-pill">${player.score} pt${player.score > 1 ? 's' : ''}</span>
+                      </li>
+                    `;
+                  })
+                  .join('')}
+              </ul>
+            </div>
+
+            <div class="sticky-footer-cta">
+              <button type="button" class="btn btn-primary" id="btn-next-round" style="flex-direction:column;gap:2px;padding:10px 16px;">
+                <span>Tour suivant ${ICONS.arrowRight}</span>
+                <span class="btn-next-sub">Prochain meneur : ${UTILS.escapeHtml(nextLeader?.name || '')}</span>
+              </button>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary" id="btn-manage-players" style="font-size:0.92rem;">
+                  ${ICONS.users} Joueurs
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-finish-game" style="font-size:0.92rem;">
+                  ${ICONS.trophy} Podium
+                </button>
+              </div>
+            </div>
+          </section>
+        `;
+
+        mainEl.querySelector('#btn-next-round').addEventListener('click', () => {
+          FX_MANAGER.playPop();
+          APP.startRound(false);
+        });
+
+        mainEl.querySelector('#btn-manage-players').addEventListener('click', () => {
+          APP.openManagePlayersModal();
+        });
+
+        mainEl.querySelector('#btn-finish-game').addEventListener('click', () => {
+          UTILS.openModal({
+            title: 'Terminer la partie ?',
+            bodyHtml: '<p>Tu vas afficher le <strong>Podium final</strong> avec les scores actuels.</p>',
+            actions: [
+              { label: 'Continuer', variant: 'btn-secondary' },
+              {
+                label: 'Voir le podium',
+                variant: 'btn-primary',
+                onClick: () => {
+                  STORE.round.podiumCelebrated = false;
+                  STORE.round.screen = 'FINAL_PODIUM';
+                  APP.render();
+                }
+              }
+            ]
+          });
+        });
+
+        if (!STORE.round.resultCelebrated) {
+          STORE.round.resultCelebrated = true;
+          FX_MANAGER.fireRoundConfetti();
+          FX_MANAGER.playRoundFanfare();
+        }
+      },
+
+      /**
+       * ÉCRAN 8 : Podium Final à 3 marches animé (adaptatif 2 joueurs & ex æquo)
+       */
+      renderFinalPodium(mainEl) {
+        const ranked = APP.getRankedPlayers();
+        const roundsPlayed = Math.max(1, STORE.game.roundNumber - 1);
+
+        const rankGroups = [];
+        ranked.forEach((entry) => {
+          let group = rankGroups.find((g) => g.rank === entry.rank);
+          if (!group) {
+            group = { rank: entry.rank, score: entry.player.score, players: [] };
+            rankGroups.push(group);
+          }
+          group.players.push(entry.player);
+        });
+
+        const topGroup = rankGroups[0] || { rank: 1, score: 0, players: [] };
+        const secondGroup = rankGroups[1] || null;
+        const thirdGroup = rankGroups[2] || null;
+
+        const podiumSlots = [];
+        if (secondGroup) podiumSlots.push({ ...secondGroup, styleClass: 'podium-silver' });
+        if (topGroup.players.length) podiumSlots.push({ ...topGroup, styleClass: 'podium-gold' });
+        if (thirdGroup) podiumSlots.push({ ...thirdGroup, styleClass: 'podium-bronze' });
+
+        const podiumHtml = podiumSlots
+          .map((slot) => {
+            const isGold = slot.styleClass === 'podium-gold';
+            const avatarSize = slot.players.length > 1 ? 42 : isGold ? 58 : 48;
+            const avatarFont = slot.players.length > 1 ? '1.3rem' : isGold ? '1.9rem' : '1.5rem';
+            return `
+              <div class="podium-col ${slot.styleClass}">
+                ${isGold ? `<span class="podium-trophy" aria-hidden="true">🏆</span>` : ''}
+                <div class="podium-avatars">
+                  ${slot.players
+                    .map(
+                      (p) => `
+                    <span
+                      class="avatar-chip"
+                      style="width:${avatarSize}px;height:${avatarSize}px;font-size:${avatarFont};border-radius:${Math.round(avatarSize * 0.34)}px;background:${p.color};"
+                      title="${UTILS.escapeHtml(p.name)}"
+                    >${p.avatar}</span>
+                  `
+                    )
+                    .join('')}
+                </div>
+                <div class="podium-names">
+                  ${slot.players.map((p) => UTILS.escapeHtml(p.name)).join(' & ')}
+                </div>
+                <div class="podium-step">
+                  <span class="podium-rank-num">${slot.rank === 1 ? '1er' : `${slot.rank}e`}</span>
+                  <span class="podium-step-score">${slot.score} pt${slot.score > 1 ? 's' : ''}</span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        const headline =
+          topGroup.players.length > 1
+            ? 'Champions ex æquo !'
+            : `Bravo ${UTILS.escapeHtml(topGroup.players[0]?.name || '')} !`;
+
+        mainEl.innerHTML = `
+          <section class="screen" id="screen-final-podium">
+            <div class="result-hero-card" style="padding-bottom:16px;">
+              <span class="badge badge-sun">
+                Podium final • ${roundsPlayed} tour${roundsPlayed > 1 ? 's' : ''} joué${roundsPlayed > 1 ? 's' : ''}
+              </span>
+              <h1 style="font-size:1.7rem;">${headline}</h1>
+              <div class="podium-stage" aria-label="Podium des meilleurs scores">
+                ${podiumHtml}
+              </div>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <h2 style="font-size:1.1rem;">Classement complet</h2>
+                <span class="badge badge-violet">${STORE.game.players.length} joueurs</span>
+              </div>
+              <ul class="leaderboard-list">
+                ${ranked
+                  .map(
+                    ({ player, rank }) => `
+                  <li class="leaderboard-row${rank === 1 ? ' is-winner-row' : ''}">
+                    <span class="rank-badge ${rank <= 3 ? `rank-${rank}` : ''}">${rank}</span>
+                    <span class="avatar-chip" style="width:38px;height:38px;font-size:1.2rem;border-radius:12px;background:${player.color};">${player.avatar}</span>
+                    <div style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      ${UTILS.escapeHtml(player.name)}
+                    </div>
+                    <span class="score-pill">${player.score} pt${player.score > 1 ? 's' : ''}</span>
+                  </li>
+                `
+                  )
+                  .join('')}
+              </ul>
+            </div>
+
+            <div class="sticky-footer-cta">
+              <button type="button" class="btn btn-primary" id="btn-replay-same">
+                ${ICONS.refresh} Rejouer (mêmes joueurs)
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-new-game-home">
+                Nouvelle partie
+              </button>
+            </div>
+          </section>
+        `;
+
+        mainEl.querySelector('#btn-replay-same').addEventListener('click', () => {
+          APP.replayWithSamePlayers();
+        });
+
+        mainEl.querySelector('#btn-new-game-home').addEventListener('click', () => {
+          APP.finishAndResetToSetup();
+        });
+
+        if (!STORE.round.podiumCelebrated) {
+          STORE.round.podiumCelebrated = true;
+          FX_MANAGER.firePodiumConfetti();
+          FX_MANAGER.playPodiumFanfare();
+        }
+      },
+
+      /**
+       * Gabarit HTML du widget Micro + Anneau 7s + VU-mètre
+       */
+      renderRecorderWidgetMarkup(prefix) {
+        const radius = 56;
+        const circumference = (2 * Math.PI * radius).toFixed(2);
+        const vuBars = Array.from({ length: 11 }, () => '<span class="vu-bar"></span>').join('');
+
+        return `
+          <div class="recorder-zone" data-rec-widget="${prefix}">
+            <div class="mic-stage" id="${prefix}-mic-stage">
+              <div class="mic-pulse-halo" aria-hidden="true"></div>
+              <svg class="mic-progress-svg" viewBox="0 0 128 128" aria-hidden="true">
+                <circle class="mic-progress-bg" cx="64" cy="64" r="${radius}"></circle>
+                <circle
+                  class="mic-progress-fg"
+                  id="${prefix}-progress-circle"
+                  cx="64"
+                  cy="64"
+                  r="${radius}"
+                  stroke-dasharray="${circumference}"
+                  stroke-dashoffset="${circumference}"
+                ></circle>
+              </svg>
+              <button type="button" class="mic-btn" id="${prefix}-mic-btn" aria-label="Démarrer l'enregistrement">
+                ${ICONS.mic}
+              </button>
+            </div>
+
+            <div class="mic-timer" id="${prefix}-timer">00.0 / ${CONFIG.MAX_RECORD_SEC.toFixed(1)} s</div>
+            <div class="vu-meter" id="${prefix}-vu" aria-hidden="true">${vuBars}</div>
+            <div class="mic-stage-label" id="${prefix}-status">Touche le micro pour enregistrer</div>
+          </div>
+        `;
+      },
+
+      /**
+       * Connecte le widget Micro + Anneau 7s + VU-mètre à AUDIO_ENGINE
+       */
+      bindRecorderWidget(rootEl, prefix, onClipReady) {
+        const stageEl = rootEl.querySelector(`#${prefix}-mic-stage`);
+        const btnEl = rootEl.querySelector(`#${prefix}-mic-btn`);
+        const timerEl = rootEl.querySelector(`#${prefix}-timer`);
+        const statusEl = rootEl.querySelector(`#${prefix}-status`);
+        const vuEl = rootEl.querySelector(`#${prefix}-vu`);
+        const vuBars = Array.from(vuEl.querySelectorAll('.vu-bar'));
+        const circleEl = rootEl.querySelector(`#${prefix}-progress-circle`);
+        const circumference = 2 * Math.PI * 56;
+
+        const resetVisual = (msg = 'Touche le micro pour enregistrer') => {
+          stageEl.classList.remove('is-recording');
+          btnEl.innerHTML = ICONS.mic;
+          btnEl.setAttribute('aria-label', 'Démarrer l\'enregistrement');
+          timerEl.textContent = `00.0 / ${CONFIG.MAX_RECORD_SEC.toFixed(1)} s`;
+          circleEl.style.strokeDashoffset = String(circumference);
+          vuEl.classList.remove('is-active');
+          vuBars.forEach((b) => { b.style.height = '5px'; });
+          statusEl.textContent = msg;
+        };
+
+        btnEl.addEventListener('click', async () => {
+          if (AUDIO_ENGINE.isRecording) {
+            statusEl.textContent = 'Inversion de l\'audio…';
+            AUDIO_ENGINE.stopRecording();
+            return;
+          }
+
+          statusEl.textContent = 'Ouverture du micro…';
+          const started = await AUDIO_ENGINE.startRecording({
+            onProgress: (elapsed, rms) => {
+              timerEl.textContent = `${UTILS.formatSec(elapsed)} / ${CONFIG.MAX_RECORD_SEC.toFixed(1)} s`;
+              const pct = Math.min(1, elapsed / CONFIG.MAX_RECORD_SEC);
+              circleEl.style.strokeDashoffset = String(circumference * (1 - pct));
+
+              const center = (vuBars.length - 1) / 2;
+              vuBars.forEach((bar, idx) => {
+                const falloff = 1 - Math.abs(idx - center) / (center + 1.5);
+                const jitter = 0.72 + Math.random() * 0.45;
+                const h = Math.max(5, Math.min(26, Math.round(5 + rms * 24 * falloff * jitter)));
+                bar.style.height = `${h}px`;
+              });
+            },
+            onComplete: (clip) => {
+              resetVisual('Enregistrement prêt !');
+              onClipReady(clip);
+            },
+            onError: (code) => {
+              if (code === 'TOO_SHORT') {
+                resetVisual('Trop court ! Parle au moins 1 seconde.');
+                UTILS.showToast('Enregistrement trop court (min 0,6 s). Réessaie !', true);
+              } else if (code === 'DECODE_FAILED') {
+                resetVisual('Erreur audio — essaie à nouveau.');
+                UTILS.showToast('Impossible de traiter cet audio. Réessaie !', true);
+              } else {
+                resetVisual('Micro indisponible.');
+              }
+            }
+          });
+
+          if (started) {
+            stageEl.classList.add('is-recording');
+            btnEl.innerHTML = ICONS.stop;
+            btnEl.setAttribute('aria-label', 'Arrêter l\'enregistrement');
+            vuEl.classList.add('is-active');
+            statusEl.textContent = 'Enregistrement en cours… Touche pour arrêter';
+          } else {
+            resetVisual();
+          }
+        });
+      }
+    };
+
+    /* ==========================================================================
+       8. APP — Contrôleur principal, machine à états et cycles de vie
+       ========================================================================== */
+    const APP = {
+      init() {
+        document.getElementById('brand-icon-slot').innerHTML = ICONS.logo;
+        STORE.game.sfxEnabled = STORAGE.loadSfxPref();
+
+        const homeBtn = document.getElementById('btn-header-home');
+        homeBtn.innerHTML = ICONS.home;
+        homeBtn.addEventListener('click', () => this.confirmBackToSetup());
+
+        const sfxBtn = document.getElementById('btn-toggle-sfx');
+        sfxBtn.addEventListener('click', () => this.toggleSfx());
+
+        const rulesBtn = document.getElementById('btn-open-rules');
+        rulesBtn.innerHTML = ICONS.help;
+        rulesBtn.addEventListener('click', () => this.openRulesModal());
+
+        // Débloque l'AudioContext au 1er toucher (exigence iOS Safari)
+        const unlockAudioOnce = () => {
+          try { AUDIO_ENGINE.ensureAudioContext(); } catch (_) {}
+          document.removeEventListener('pointerdown', unlockAudioOnce);
+        };
+        document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+
+        // Protection mise en veille / changement d'onglet + Wake Lock
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            AUDIO_ENGINE.cancelRecording();
+            PLAYER_MANAGER.stopAll();
+          }
+          FX_MANAGER.handleVisibilityChange();
+        });
+
+        // Nettoyage RAM audio à la fermeture
+        window.addEventListener('pagehide', () => {
+          FX_MANAGER.stopConfetti();
+          FX_MANAGER.releaseWakeLock();
+          this.releaseAllRoundAudio();
+        });
+
+        this.render();
+
+        // Demande l'autorisation microphone dès le 1er chargement de la page (sans bloquer l'affichage)
+        this.requestInitialMicOnLoad();
+      },
+
+      async requestInitialMicOnLoad() {
+        await AUDIO_ENGINE.requestMicPermission({ silent: true });
+        UI_RENDERER.updateMicStatusBanner();
+      },
+
+      async promptMicPermissionFromUI() {
+        STORE.round.micStatus = 'pending';
+        STORE.round.micMessage = 'Demande d\'accès au micro…';
+        UI_RENDERER.updateMicStatusBanner();
+
+        const granted = await AUDIO_ENGINE.requestMicPermission({ silent: false });
+        UI_RENDERER.updateMicStatusBanner();
+        if (granted) {
+          FX_MANAGER.playPop();
+          UTILS.showToast('Micro autorisé et prêt ! 🎙️');
+        }
+        return granted;
+      },
+
+      toggleSfx() {
+        STORE.game.sfxEnabled = !STORE.game.sfxEnabled;
+        STORAGE.saveSfxPref(STORE.game.sfxEnabled);
+        if (STORE.game.players.length >= CONFIG.MIN_PLAYERS && STORAGE.load()) {
+          STORAGE.save();
+        }
+        UI_RENDERER.renderHeader();
+        if (STORE.game.sfxEnabled) {
+          FX_MANAGER.playPop();
+          UTILS.showToast('Bruitages activés 🔊');
+        } else {
+          UTILS.showToast('Bruitages coupés 🔇');
+        }
+      },
+
+      /* --- Utilitaires d'accès aux joueurs & classements --- */
+      getPlayerById(id) {
+        return STORE.game.players.find((p) => p.id === id) || null;
+      },
+
+      getLeader() {
+        const players = STORE.game.players;
+        if (!players.length) return null;
+        const safeIdx = ((STORE.game.leaderIndex % players.length) + players.length) % players.length;
+        STORE.game.leaderIndex = safeIdx;
+        return players[safeIdx];
+      },
+
+      getCurrentTurnPlayer() {
+        const id = STORE.round.turnOrder[STORE.round.currentTurnIdx];
+        return this.getPlayerById(id);
+      },
+
+      getValidParticipants() {
+        return STORE.round.turnOrder
+          .map((id) => this.getPlayerById(id))
+          .filter((p) => p && STORE.round.submissions[p.id] && !STORE.round.submissions[p.id].skipped);
+      },
+
+      getRankedPlayers() {
+        const sorted = [...STORE.game.players].sort((a, b) => b.score - a.score);
+        let currentRank = 1;
+        return sorted.map((player, idx) => {
+          if (idx > 0 && player.score < sorted[idx - 1].score) {
+            currentRank = idx + 1;
+          }
+          return { player, rank: currentRank };
+        });
+      },
+
+      /* --- Gestion de la liste des joueurs --- */
+      addPlayer(rawName, { persist = false } = {}) {
+        const name = String(rawName || '').trim().slice(0, CONFIG.MAX_NAME_LEN);
+        if (!name) {
+          UTILS.showToast('Entre un prénom avant d\'ajouter.', true);
+          return false;
+        }
+        if (STORE.game.players.length >= CONFIG.MAX_PLAYERS) {
+          UTILS.showToast(`Maximum ${CONFIG.MAX_PLAYERS} joueurs atteint.`, true);
+          return false;
+        }
+        const exists = STORE.game.players.some((p) => p.name.toLowerCase() === name.toLowerCase());
+        if (exists) {
+          UTILS.showToast('Ce prénom est déjà dans la liste !', true);
+          return false;
+        }
+
+        const usedAvatars = new Set(STORE.game.players.map((p) => p.avatar));
+        const avatar =
+          CONFIG.AVATARS.find((a) => !usedAvatars.has(a)) ||
+          CONFIG.AVATARS[STORE.game.players.length % CONFIG.AVATARS.length];
+        const color = CONFIG.COLORS[STORE.game.players.length % CONFIG.COLORS.length];
+
+        STORE.game.players.push({
+          id: UTILS.createPlayerId(),
+          name,
+          avatar,
+          color,
+          score: 0
+        });
+
+        FX_MANAGER.playPop();
+
+        if (persist) {
+          STORAGE.save();
+        } else {
+          this.render();
+        }
+        return true;
+      },
+
+      removePlayer(id, { persist = false } = {}) {
+        const idx = STORE.game.players.findIndex((p) => p.id === id);
+        if (idx < 0) return;
+
+        if (persist && STORE.game.players.length <= CONFIG.MIN_PLAYERS) {
+          UTILS.showToast(`Il faut au moins ${CONFIG.MIN_PLAYERS} joueurs.`, true);
+          return;
+        }
+
+        STORE.game.players.splice(idx, 1);
+
+        // Ajuste l'index du prochain Meneur pour éviter un décalage après suppression
+        if (STORE.game.players.length > 0) {
+          if (idx < STORE.game.leaderIndex) {
+            STORE.game.leaderIndex = Math.max(0, STORE.game.leaderIndex - 1);
+          } else {
+            STORE.game.leaderIndex = STORE.game.leaderIndex % STORE.game.players.length;
+          }
+        } else {
+          STORE.game.leaderIndex = 0;
+        }
+
+        if (persist) {
+          STORAGE.save();
+        } else {
+          this.render();
+        }
+      },
+
+      cyclePlayerAvatar(id) {
+        const player = this.getPlayerById(id);
+        if (!player) return;
+        const currIdx = CONFIG.AVATARS.indexOf(player.avatar);
+        player.avatar = CONFIG.AVATARS[(currIdx + 1) % CONFIG.AVATARS.length];
+        FX_MANAGER.playPop();
+        this.render();
+      },
+
+      shufflePlayers() {
+        const arr = STORE.game.players;
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        FX_MANAGER.playPop();
+        UTILS.showToast('Ordre des joueurs mélangé !');
+        this.render();
+      },
+
+      /* --- Libération mémoire RAM audio --- */
+      releaseAllRoundAudio() {
+        PLAYER_MANAGER.stopAll();
+        AUDIO_ENGINE.revokeClip(STORE.round.originalClip);
+        AUDIO_ENGINE.revokeClip(STORE.round.currentImitationDraft);
+        Object.values(STORE.round.submissions).forEach((sub) => AUDIO_ENGINE.revokeClip(sub));
+
+        STORE.round.originalClip = null;
+        STORE.round.currentImitationDraft = null;
+        STORE.round.submissions = {};
+        STORE.round.juryModes = {};
+        STORE.round.selectedWinnerIds = [];
+      },
+
+      /* --- Cycle de partie & Transitions d'états --- */
+      async startNewGame() {
+        if (STORE.game.players.length < CONFIG.MIN_PLAYERS) return;
+
+        // S'assure que le micro est bien autorisé avant de lancer la partie
+        if (STORE.round.micStatus !== 'granted') {
+          const ok = await this.promptMicPermissionFromUI();
+          if (!ok) return;
+        }
+
+        AUDIO_ENGINE.ensureAudioContext();
+        STORE.game.roundNumber = 1;
+        STORE.game.leaderIndex = 0;
+        STORE.game.players.forEach((p) => { p.score = 0; });
+        STORE.round.volumeTipDismissed = false;
+        STORAGE.save();
+
+        FX_MANAGER.playValidate();
+        this.startRound(false);
+      },
+
+      async resumeSavedGame() {
+        const saved = STORAGE.load();
+        if (!saved) return;
+
+        if (STORE.round.micStatus !== 'granted') {
+          const ok = await this.promptMicPermissionFromUI();
+          if (!ok) return;
+        }
+
+        AUDIO_ENGINE.ensureAudioContext();
+        STORE.game.players = saved.players;
+        STORE.game.roundNumber = saved.roundNumber || 1;
+        STORE.game.leaderIndex = (saved.leaderIndex || 0) % saved.players.length;
+        STORE.game.sfxEnabled = typeof saved.sfxEnabled === 'boolean' ? saved.sfxEnabled : STORE.game.sfxEnabled;
+
+        FX_MANAGER.playValidate();
+        this.startRound(false);
+      },
+
+      startRound(skipPassScreen = false) {
+        this.releaseAllRoundAudio();
+
+        const players = STORE.game.players;
+        const n = players.length;
+        const leaderIdx = ((STORE.game.leaderIndex % n) + n) % n;
+        STORE.game.leaderIndex = leaderIdx;
+
+        // Ordre circulaire commençant par le Meneur
+        const order = [];
+        for (let k = 0; k < n; k++) {
+          order.push(players[(leaderIdx + k) % n].id);
+        }
+
+        STORE.round.turnOrder = order;
+        STORE.round.currentTurnIdx = 0;
+        STORE.round.originalPreviewMode = 'raw';
+        STORE.round.imitationRefMode = 'reversed';
+        STORE.round.imitationDraftMode = 'reversed';
+        STORE.round.roundWinners = [];
+        STORE.round.resultCelebrated = false;
+        STORE.round.podiumCelebrated = false;
+        STORE.round.screen = skipPassScreen ? 'RECORD_ORIGINAL' : 'PASS_TO_LEADER';
+
+        STORAGE.save();
+        this.render();
+      },
+
+      validateOriginalAndStartImitations() {
+        PLAYER_MANAGER.stopAll();
+        if (!STORE.round.originalClip) return;
+
+        FX_MANAGER.playValidate();
+        STORE.round.currentTurnIdx = 0;
+        STORE.round.imitationRefMode = 'reversed';
+        STORE.round.imitationDraftMode = 'reversed';
+        STORE.round.currentImitationDraft = null;
+        STORE.round.screen = 'RECORD_IMITATION';
+        this.render();
+      },
+
+      validateCurrentImitation() {
+        PLAYER_MANAGER.stopAll();
+        const player = this.getCurrentTurnPlayer();
+        const draft = STORE.round.currentImitationDraft;
+        if (!player || !draft) return;
+
+        FX_MANAGER.playValidate();
+        STORE.round.submissions[player.id] = { ...draft, skipped: false };
+        STORE.round.juryModes[player.id] = 'reversed';
+        STORE.round.currentImitationDraft = null;
+        this.moveToNextImitatorOrJury();
+      },
+
+      skipCurrentImitation() {
+        PLAYER_MANAGER.stopAll();
+        const player = this.getCurrentTurnPlayer();
+        if (!player) return;
+
+        AUDIO_ENGINE.revokeClip(STORE.round.currentImitationDraft);
+        STORE.round.currentImitationDraft = null;
+        STORE.round.submissions[player.id] = { skipped: true };
+        UTILS.showToast(`${player.name} passe ce tour.`);
+        this.moveToNextImitatorOrJury();
+      },
+
+      moveToNextImitatorOrJury() {
+        STORE.round.currentTurnIdx += 1;
+        STORE.round.imitationRefMode = 'reversed';
+        STORE.round.imitationDraftMode = 'reversed';
+
+        if (STORE.round.currentTurnIdx < STORE.round.turnOrder.length) {
+          STORE.round.screen = 'PASS_TO_PLAYER';
+        } else {
+          STORE.round.selectedWinnerIds = [];
+          STORE.round.screen = 'COMPARE_JURY';
+        }
+        this.render();
+      },
+
+      confirmRoundWinners() {
+        PLAYER_MANAGER.stopAll();
+        const winnerIds = [...STORE.round.selectedWinnerIds];
+        if (!winnerIds.length) return;
+
+        winnerIds.forEach((id) => {
+          const p = this.getPlayerById(id);
+          if (p) p.score += 1;
+        });
+
+        STORE.round.roundWinners = winnerIds;
+        STORE.round.resultCelebrated = false;
+
+        // Prépare l'état sauvegardé pour le tour suivant (résilience F5 sur ROUND_RESULT)
+        const n = STORE.game.players.length;
+        STORE.game.roundNumber += 1;
+        STORE.game.leaderIndex = (STORE.game.leaderIndex + 1) % n;
+        STORAGE.save();
+
+        // Libère la RAM audio du tour terminé dès le passage aux résultats
+        this.releaseAllRoundAudio();
+        STORE.round.screen = 'ROUND_RESULT';
+        this.render();
+      },
+
+      advanceToNextRoundWithoutWinner() {
+        const n = STORE.game.players.length;
+        STORE.game.roundNumber += 1;
+        STORE.game.leaderIndex = (STORE.game.leaderIndex + 1) % n;
+        STORAGE.save();
+        this.startRound(false);
+      },
+
+      replayWithSamePlayers() {
+        this.releaseAllRoundAudio();
+        STORE.game.roundNumber = 1;
+        STORE.game.leaderIndex = 0;
+        STORE.game.players.forEach((p) => { p.score = 0; });
+        STORAGE.save();
+        FX_MANAGER.playValidate();
+        this.startRound(false);
+      },
+
+      finishAndResetToSetup() {
+        this.releaseAllRoundAudio();
+        STORAGE.clear();
+        STORE.game.roundNumber = 1;
+        STORE.game.leaderIndex = 0;
+        STORE.game.players.forEach((p) => { p.score = 0; });
+        STORE.round.screen = 'SETUP';
+        this.render();
+      },
+
+      /* --- Modales transverses --- */
+      confirmBackToSetup() {
+        UTILS.openModal({
+          title: 'Revenir à l\'accueil ?',
+          bodyHtml:
+            '<p>Les scores de la partie restent sauvegardés. Les enregistrements du tour en cours seront perdus.</p>',
+          actions: [
+            { label: 'Rester ici', variant: 'btn-secondary' },
+            {
+              label: 'Accueil',
+              variant: 'btn-primary',
+              onClick: () => {
+                this.releaseAllRoundAudio();
+                STORE.round.screen = 'SETUP';
+                this.render();
+              }
+            }
+          ]
+        });
+      },
+
+      openRulesModal() {
+        UTILS.openModal({
+          title: 'Comment jouer à Reverso ?',
+          bodyHtml: `
+            <p><strong>1. Le Meneur enregistre :</strong> Il dit ou chante un court extrait (max 7 s). Reverso le retourne aussitôt à l'envers.</p>
+            <p><strong>2. Chacun imite :</strong> À tour de rôle (en commençant par le Meneur), chaque joueur écoute l'audio inversé — même au ralenti à 80 % ou 60 % — et essaie de le prononcer à l'envers.</p>
+            <p><strong>3. Le Jury & Vote :</strong> Reverso réinverse tous les essais ! Écoutez ensemble (sans oublier le mode <em>Brut 🤪</em> pour rire), votez à main levée pour le plus proche de l'original et attribuez <strong>+1 point</strong>.</p>
+            <p><strong>4. Rotation libre :</strong> Le Meneur change à chaque tour. Terminez quand vous voulez pour dévoiler le podium !</p>
+          `,
+          actions: [{ label: 'C\'est compris !', variant: 'btn-primary' }]
+        });
+      },
+
+      openManagePlayersModal() {
+        let onKeyDown = null;
+
+        const renderModalContent = () => {
+          const root = document.getElementById('modal-root');
+          const players = STORE.game.players;
+          root.innerHTML = `
+            <div class="modal-backdrop" role="dialog" aria-modal="true">
+              <div class="modal-box">
+                <div class="modal-header">
+                  <h2 style="font-size:1.2rem;">Gérer les joueurs (${players.length}/${CONFIG.MAX_PLAYERS})</h2>
+                  <button type="button" class="remove-btn" data-modal-close aria-label="Fermer">${ICONS.close}</button>
+                </div>
+                <div class="modal-body">
+                  <p>Un ami arrive ou repart en cours de soirée ? Ajuste la liste ici (les nouveaux démarrent à 0 pt).</p>
+                  <form class="add-player-form" id="modal-add-player-form" autocomplete="off">
+                    <input
+                      type="text"
+                      id="modal-player-input"
+                      class="text-input"
+                      placeholder="Ajouter un joueur…"
+                      maxlength="${CONFIG.MAX_NAME_LEN}"
+                      ${players.length >= CONFIG.MAX_PLAYERS ? 'disabled' : ''}
+                    />
+                    <button type="submit" class="add-player-btn" aria-label="Ajouter" ${players.length >= CONFIG.MAX_PLAYERS ? 'disabled' : ''}>
+                      ${ICONS.plus}
+                    </button>
+                  </form>
+                  <ul class="player-list" style="margin-top:4px;">
+                    ${players
+                      .map(
+                        (p) => `
+                      <li class="player-row">
+                        <span class="avatar-chip" style="width:36px;height:36px;font-size:1.15rem;border-radius:11px;background:${p.color};">${p.avatar}</span>
+                        <div style="flex:1;min-width:0;">
+                          <div class="player-row-name">${UTILS.escapeHtml(p.name)}</div>
+                          <div class="player-row-hint">${p.score} pt${p.score > 1 ? 's' : ''}</div>
+                        </div>
+                        <button
+                          type="button"
+                          class="remove-btn"
+                          data-modal-remove="${p.id}"
+                          aria-label="Retirer ${UTILS.escapeHtml(p.name)}"
+                          ${players.length <= CONFIG.MIN_PLAYERS ? 'disabled style="opacity:0.3;cursor:not-allowed;"' : ''}
+                        >${ICONS.close}</button>
+                      </li>
+                    `
+                      )
+                      .join('')}
+                  </ul>
+                </div>
+                <div class="modal-actions">
+                  <button type="button" class="btn btn-primary" data-modal-close style="min-height:46px;">Terminer</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const close = () => {
+            if (onKeyDown) {
+              document.removeEventListener('keydown', onKeyDown);
+              onKeyDown = null;
+            }
+            root.innerHTML = '';
+            this.render();
+          };
+
+          if (!onKeyDown) {
+            onKeyDown = (e) => {
+              if (e.key === 'Escape') close();
+            };
+            document.addEventListener('keydown', onKeyDown);
+          }
+
+          root.querySelectorAll('[data-modal-close]').forEach((b) => b.addEventListener('click', close));
+          root.querySelector('.modal-backdrop').addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal-backdrop')) close();
+          });
+
+          root.querySelector('#modal-add-player-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = root.querySelector('#modal-player-input');
+            if (this.addPlayer(inp.value, { persist: true })) {
+              renderModalContent();
+            }
+          });
+
+          root.querySelectorAll('[data-modal-remove]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              this.removePlayer(btn.dataset.modalRemove, { persist: true });
+              renderModalContent();
+            });
+          });
+        };
+
+        renderModalContent();
+      },
+
+      /* --- Rendu principal --- */
+      render() {
+        FX_MANAGER.stopConfetti();
+        AUDIO_ENGINE.cancelRecording();
+        PLAYER_MANAGER.clearInstances();
+        UI_RENDERER.renderHeader();
+        FX_MANAGER.syncWakeLock(STORE.round.screen);
+
+        const mainEl = document.getElementById('app-main');
+        const { screen } = STORE.round;
+
+        switch (screen) {
+          case 'SETUP':
+            UI_RENDERER.renderSetup(mainEl);
+            break;
+          case 'PASS_TO_LEADER':
+            UI_RENDERER.renderPassScreen(mainEl, true);
+            break;
+          case 'RECORD_ORIGINAL':
+            UI_RENDERER.renderRecordOriginal(mainEl);
+            break;
+          case 'PASS_TO_PLAYER':
+            UI_RENDERER.renderPassScreen(mainEl, false);
+            break;
+          case 'RECORD_IMITATION':
+            UI_RENDERER.renderRecordImitation(mainEl);
+            break;
+          case 'COMPARE_JURY':
+            UI_RENDERER.renderCompareJury(mainEl);
+            break;
+          case 'SELECT_WINNER':
+            UI_RENDERER.renderSelectWinner(mainEl);
+            break;
+          case 'ROUND_RESULT':
+            UI_RENDERER.renderRoundResult(mainEl);
+            break;
+          case 'FINAL_PODIUM':
+            UI_RENDERER.renderFinalPodium(mainEl);
+            break;
+          default:
+            STORE.round.screen = 'SETUP';
+            UI_RENDERER.renderSetup(mainEl);
+        }
+
+        window.scrollTo(0, 0);
+      }
+    };
+
+    // Démarrage sûr quel que soit l'état du DOM
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => APP.init());
+    } else {
+      APP.init();
+    }
+  </script>
+</body>
+</html>
